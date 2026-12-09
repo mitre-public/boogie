@@ -1,11 +1,12 @@
 package org.mitre.tdp.boogie.arinc.v18.field;
 
-import java.util.Arrays;
+import static java.util.Objects.checkFromToIndex;
+
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import org.mitre.tdp.boogie.arinc.FieldSpec;
+import org.mitre.tdp.boogie.arinc.SingleCharacterLookup;
 
 /**
  * The “Magnetic/True Indicator” field is used to indicate if the “Course From” and “Course To” fields of the Cruise Table record and the “Sector Bearing”
@@ -18,6 +19,9 @@ public enum MagneticTrueIndicator implements FieldSpec<MagneticTrueIndicator> {
   M,
   T;
 
+  private static final SingleCharacterLookup<MagneticTrueIndicator> VALUES =
+      SingleCharacterLookup.of(Set.of("M", "T"), MagneticTrueIndicator::valueOf);
+
   @Override
   public int fieldLength() {
     return 1;
@@ -28,13 +32,15 @@ public enum MagneticTrueIndicator implements FieldSpec<MagneticTrueIndicator> {
     return "5.165";
   }
 
-  static final Set<String> enumValues = Arrays.stream(MagneticTrueIndicator.values()).filter(e -> !SPEC.equals(e)).map(Enum::name).collect(Collectors.toSet());
-
   @Override
   public Optional<MagneticTrueIndicator> parse(String source, int startOffset, int endOffset) {
-    return Optional.of(source.substring(startOffset, endOffset))
-        .map(String::trim)
-        .filter(enumValues::contains)
-        .map(MagneticTrueIndicator::valueOf);
+    checkFromToIndex(startOffset, endOffset, source.length());
+    while (startOffset < endOffset && source.charAt(startOffset) <= ' ') {
+      startOffset++;
+    }
+    while (startOffset < endOffset && source.charAt(endOffset - 1) <= ' ') {
+      endOffset--;
+    }
+    return VALUES.parse(source, startOffset, endOffset);
   }
 }

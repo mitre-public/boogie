@@ -75,6 +75,7 @@ public final class ArincProcedureLeg implements ArincModel {
   private final Integer speedLimit;
   private final Float verticalAngle;
   private final String centerFixIdentifier;
+  private final String centerFixMultipleCode;
   private final String centerFixIcaoRegion;
   private final SectionCode centerFixSectionCode;
   private final String centerFixSubSectionCode;
@@ -131,6 +132,7 @@ public final class ArincProcedureLeg implements ArincModel {
     this.speedLimit = builder.speedLimit;
     this.verticalAngle = ofNullable(builder.verticalAngle).map(Double::floatValue).orElse(null);
     this.centerFixIdentifier = builder.centerFixIdentifier;
+    this.centerFixMultipleCode = builder.centerFixMultipleCode;
     this.centerFixIcaoRegion = builder.centerFixIcaoRegion;
     this.centerFixSectionCode = builder.centerFixSectionCode;
     this.centerFixSubSectionCode = builder.centerFixSubSectionCode;
@@ -306,6 +308,13 @@ public final class ArincProcedureLeg implements ArincModel {
     return ofNullable(centerFixIdentifier);
   }
 
+  /**
+   * MSA multiple code (5.130) or TAA sector identifier (5.272) accompanying the center-fix reference.
+   */
+  public Optional<String> centerFixMultipleCode() {
+    return ofNullable(centerFixMultipleCode);
+  }
+
   public Optional<String> centerFixIcaoRegion() {
     return ofNullable(centerFixIcaoRegion);
   }
@@ -392,6 +401,7 @@ public final class ArincProcedureLeg implements ArincModel {
         .speedLimit(speedLimit().orElse(null))
         .verticalAngle(verticalAngle().orElse(null))
         .centerFixIdentifier(centerFixIdentifier().orElse(null))
+        .centerFixMultipleCode(centerFixMultipleCode().orElse(null))
         .centerFixIcaoRegion(centerFixIcaoRegion().orElse(null))
         .centerFixSectionCode(centerFixSectionCode().orElse(null))
         .centerFixSubSectionCode(centerFixSubSectionCode().orElse(null))
@@ -454,6 +464,7 @@ public final class ArincProcedureLeg implements ArincModel {
         Objects.equals(speedLimit, that.speedLimit) &&
         Objects.equals(verticalAngle, that.verticalAngle) &&
         Objects.equals(centerFixIdentifier, that.centerFixIdentifier) &&
+        Objects.equals(centerFixMultipleCode, that.centerFixMultipleCode) &&
         Objects.equals(centerFixIcaoRegion, that.centerFixIcaoRegion) &&
         centerFixSectionCode == that.centerFixSectionCode &&
         Objects.equals(centerFixSubSectionCode, that.centerFixSubSectionCode) &&
@@ -469,7 +480,7 @@ public final class ArincProcedureLeg implements ArincModel {
 
   @Override
   public int hashCode() {
-    return Objects.hash(recordType, customerAreaCode, sectionCode, airportIdentifier, airportIcaoRegion, subSectionCode, sidStarIdentifier, routeType, transitionIdentifier, categoryOrType, sequenceNumber, fixIdentifier, fixIcaoRegion, fixSectionCode, fixSubSectionCode, continuationRecordNumber, waypointDescription, turnDirection, rnp, pathTerminator, turnDirectionValid, recommendedNavaidIdentifier, recommendedNavaidIcaoRegion, legInboundOutboundIdentifier, arcRadius, theta, rho, outboundMagneticCourse, routeHoldDistanceTime, holdTime, routeDistance, recommendedNavaidSectionCode, recommendedNavaidSubSectionCode, altitudeDescription, minAltitude1, minAltitude2, transitionAltitude, speedLimit, verticalAngle, centerFixIdentifier, centerFixIcaoRegion, centerFixSectionCode, centerFixSubSectionCode, gnssFmsIndicator, speedLimitDescription, routeTypeQualifier1, routeTypeQualifier2, routeTypeQualifier3, preferredMultipleApproachIndicator, fileRecordNumber, lastUpdateCycle);
+    return Objects.hash(recordType, customerAreaCode, sectionCode, airportIdentifier, airportIcaoRegion, subSectionCode, sidStarIdentifier, routeType, transitionIdentifier, categoryOrType, sequenceNumber, fixIdentifier, fixIcaoRegion, fixSectionCode, fixSubSectionCode, continuationRecordNumber, waypointDescription, turnDirection, rnp, pathTerminator, turnDirectionValid, recommendedNavaidIdentifier, recommendedNavaidIcaoRegion, legInboundOutboundIdentifier, arcRadius, theta, rho, outboundMagneticCourse, routeHoldDistanceTime, holdTime, routeDistance, recommendedNavaidSectionCode, recommendedNavaidSubSectionCode, altitudeDescription, minAltitude1, minAltitude2, transitionAltitude, speedLimit, verticalAngle, centerFixIdentifier, centerFixMultipleCode, centerFixIcaoRegion, centerFixSectionCode, centerFixSubSectionCode, gnssFmsIndicator, speedLimitDescription, routeTypeQualifier1, routeTypeQualifier2, routeTypeQualifier3, preferredMultipleApproachIndicator, fileRecordNumber, lastUpdateCycle);
   }
 
   @Override
@@ -515,6 +526,7 @@ public final class ArincProcedureLeg implements ArincModel {
         ", speedLimit=" + speedLimit +
         ", verticalAngle=" + verticalAngle +
         ", centerFixIdentifier='" + centerFixIdentifier + '\'' +
+        ", centerFixMultipleCode='" + centerFixMultipleCode + '\'' +
         ", centerFixIcaoRegion='" + centerFixIcaoRegion + '\'' +
         ", centerFixSectionCode=" + centerFixSectionCode +
         ", centerFixSubSectionCode='" + centerFixSubSectionCode + '\'' +
@@ -570,6 +582,7 @@ public final class ArincProcedureLeg implements ArincModel {
     private Integer speedLimit;
     private Double verticalAngle;
     private String centerFixIdentifier;
+    private String centerFixMultipleCode;
     private String centerFixIcaoRegion;
     private SectionCode centerFixSectionCode;
     private String centerFixSubSectionCode;
@@ -779,6 +792,11 @@ public final class ArincProcedureLeg implements ArincModel {
 
     public Builder centerFixIdentifier(String centerFixIdentifier) {
       this.centerFixIdentifier = centerFixIdentifier;
+      return this;
+    }
+
+    public Builder centerFixMultipleCode(String centerFixMultipleCode) {
+      this.centerFixMultipleCode = centerFixMultipleCode;
       return this;
     }
 

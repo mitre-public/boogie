@@ -238,6 +238,16 @@ public final class MockObjects {
     }
 
     @Override
+    public Optional<Msa> msa() {
+      return delegate.msa();
+    }
+
+    @Override
+    public Optional<Taa> taa() {
+      return delegate.taa();
+    }
+
+    @Override
     public void accept(Visitor visitor) {
       delegate.accept(visitor);
     }

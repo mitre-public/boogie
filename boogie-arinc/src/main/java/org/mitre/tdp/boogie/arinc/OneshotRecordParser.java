@@ -137,7 +137,7 @@ public final class OneshotRecordParser<APT, RWY, FIX, LEG, TRS, AWY, PRC, AIR, A
         .addAirports(assembleAirports(arincTerminalAreaDatabase, convertedRecords.arincAirports()))
         .addFixes(assembleFixes(identityFixStrategy, convertedRecords.arincWaypoints(), convertedRecords.arincNdbNavaids(), convertedRecords.arincVhfNavaids()))
         .addAirways(assembleAirways(arincFixDatabase, identityFixStrategy, convertedRecords.arincAirwayLegs()))
-        .addProcedures(assembleProcedures(arincFixDatabase, arincTerminalAreaDatabase, identityFixStrategy, convertedRecords.arincProcedureLegs()))
+        .addProcedures(assembleProcedures(arincFixDatabase, arincTerminalAreaDatabase, identityFixStrategy, convertedRecords.arincProcedureLegs(), convertedRecords.arincMsas(), convertedRecords.arincTaas()))
         .addFirUirs(assembleFirUirs(convertedRecords.arincFirUirLegs()))
         .addControlledAirspaces(assembleControlledAirspaces(arincFixDatabase, identityFixStrategy, convertedRecords.arincControlledAirspaceLegs()))
         .addRestrictiveAirspaces(assembleRestrictiveAirspaces(convertedRecords.arincRestrictiveAirspaceLegs()))
@@ -165,7 +165,7 @@ public final class OneshotRecordParser<APT, RWY, FIX, LEG, TRS, AWY, PRC, AIR, A
     return consumer.snapshot();
   }
 
-  private Collection<PRC> assembleProcedures(ArincFixDatabase arincFixDatabase, ArincTerminalAreaDatabase arincTerminalAreaDatabase, FixAssemblyStrategy<FIX> identityFixStrategy, Collection<ArincProcedureLeg> procedureLegs) {
+  private Collection<PRC> assembleProcedures(ArincFixDatabase arincFixDatabase, ArincTerminalAreaDatabase arincTerminalAreaDatabase, FixAssemblyStrategy<FIX> identityFixStrategy, Collection<ArincProcedureLeg> procedureLegs, Collection<ArincMsa> msas, Collection<ArincTaa> taas) {
     ProcedureAssembler<PRC> assembler = ProcedureAssembler.withStrategy(
         arincTerminalAreaDatabase,
         arincFixDatabase,
@@ -173,7 +173,7 @@ public final class OneshotRecordParser<APT, RWY, FIX, LEG, TRS, AWY, PRC, AIR, A
         procedureStrategy
     );
 
-    return assembler.assemble(procedureLegs).toList();
+    return assembler.assemble(procedureLegs, msas, taas).toList();
   }
 
   private Collection<AWY> assembleAirways(ArincFixDatabase arincFixDatabase, FixAssemblyStrategy<FIX> identityFixStrategy,

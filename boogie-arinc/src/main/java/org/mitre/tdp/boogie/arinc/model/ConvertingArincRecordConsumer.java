@@ -39,6 +39,9 @@ public final class ConvertingArincRecordConsumer implements Consumer<ArincRecord
   private final RecordAccumulator<ArincHeaderOne> arincHeaderOnes;
   private final RecordAccumulator<ArincHeliport> arincHeliports;
 
+  private final RecordAccumulator<ArincMsa> arincMsas;
+  private final RecordAccumulator<ArincTaa> arincTaas;
+
   private final Consumer<ArincRecord> consumer;
 
   private ConvertingArincRecordConsumer(Builder builder) {
@@ -60,6 +63,9 @@ public final class ConvertingArincRecordConsumer implements Consumer<ArincRecord
     this.arincHeaderOnes = RecordAccumulator.deduplicating(builder.headerConverter);
     this.arincHeliports = RecordAccumulator.deduplicating(builder.heliportConverter);
 
+    this.arincMsas = RecordAccumulator.deduplicating(builder.msaConverter);
+    this.arincTaas = RecordAccumulator.deduplicating(builder.taaConverter);
+
     RecordAccumulator<?>[] accumulators = {
         this.arincAirports,
         this.arincAirportExtensions,
@@ -77,7 +83,9 @@ public final class ConvertingArincRecordConsumer implements Consumer<ArincRecord
         this.arincControlledAirspaceLegs,
         this.arincRestrictiveAirspaceLegs,
         this.arincHeaderOnes,
-        this.arincHeliports
+        this.arincHeliports,
+        this.arincMsas,
+        this.arincTaas
     };
     this.consumer = new MostRecentlyUsedConverter(accumulators);
   }
@@ -113,7 +121,9 @@ public final class ConvertingArincRecordConsumer implements Consumer<ArincRecord
         arincControlledAirspaceLegs.snapshot(),
         arincRestrictiveAirspaceLegs.snapshot(),
         arincHeaderOnes.first(),
-        arincHeliports.snapshot()
+        arincHeliports.snapshot(),
+        arincMsas.snapshot(),
+        arincTaas.snapshot()
     );
   }
 
@@ -198,6 +208,19 @@ public final class ConvertingArincRecordConsumer implements Consumer<ArincRecord
     private Function<ArincRecord, Optional<ArincRestrictiveAirspaceLeg>> restrictiveAirspaceConverter;
     private Function<ArincRecord, Optional<ArincHeaderOne>> headerConverter;
     private Function<ArincRecord, Optional<ArincHeliport>> heliportConverter;
+
+    private Function<ArincRecord, Optional<ArincMsa>> msaConverter;
+    private Function<ArincRecord, Optional<ArincTaa>> taaConverter;
+
+    public Builder msaConverter(Function<ArincRecord, Optional<ArincMsa>> msaConverter) {
+      this.msaConverter = requireNonNull(msaConverter);
+      return this;
+    }
+
+    public Builder taaConverter(Function<ArincRecord, Optional<ArincTaa>> taaConverter) {
+      this.taaConverter = requireNonNull(taaConverter);
+      return this;
+    }
 
     public Builder airportContinuationConverter(Function<ArincRecord, Optional<ArincAirportPrimaryExtension>> airportContinuationConverter) {
       this.airportContinuationConverter = requireNonNull(airportContinuationConverter);

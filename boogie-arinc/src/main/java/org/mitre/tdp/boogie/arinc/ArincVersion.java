@@ -16,6 +16,8 @@ import org.mitre.tdp.boogie.arinc.v18.Header01Spec;
 import org.mitre.tdp.boogie.arinc.v18.HeliportSpec;
 import org.mitre.tdp.boogie.arinc.v18.LocalizerGlideSlopeSpec;
 import org.mitre.tdp.boogie.arinc.v18.NdbNavaidSpec;
+import org.mitre.tdp.boogie.arinc.v18.MsaSpec;
+import org.mitre.tdp.boogie.arinc.v18.TaaSpec;
 import org.mitre.tdp.boogie.arinc.v18.RestrictiveAirspaceLegSpec;
 import org.mitre.tdp.boogie.arinc.v18.RunwaySpec;
 import org.mitre.tdp.boogie.arinc.v18.VhfNavaidSpec;
@@ -39,6 +41,8 @@ public enum ArincVersion {
   V18(new Header01Spec(),
       new AirportSpec(),
       new AirportPrimaryExtensionSpec(),
+      new MsaSpec(),
+      new TaaSpec(),
       new RunwaySpec(),
       new LocalizerGlideSlopeSpec(),
       new AirwayLegSpec(),
@@ -60,6 +64,8 @@ public enum ArincVersion {
   V18_NAV(new Header01Spec(),
       new AirportSpec(),
       new AirportPrimaryExtensionSpec(),
+      new MsaSpec(),
+      new TaaSpec(),
       new RunwaySpec(),
       new LocalizerGlideSlopeSpec(),
       new AirwayLegSpec(),
@@ -96,6 +102,8 @@ public enum ArincVersion {
   V19(new Header01Spec(),
       new AirportSpec(),
       new AirportPrimaryExtensionSpec(),
+      new MsaSpec(),
+      new org.mitre.tdp.boogie.arinc.v19.TaaSpec(),
       new RunwaySpec(),
       new LocalizerGlideSlopeSpec(),
       new org.mitre.tdp.boogie.arinc.v19.AirwayLegSpec(),
@@ -117,6 +125,8 @@ public enum ArincVersion {
   V19_NAV(new Header01Spec(),
       new AirportSpec(),
       new AirportPrimaryExtensionSpec(),
+      new MsaSpec(),
+      new org.mitre.tdp.boogie.arinc.v19.TaaSpec(),
       new RunwaySpec(),
       new LocalizerGlideSlopeSpec(),
       new org.mitre.tdp.boogie.arinc.v19.AirwayLegSpec(),
@@ -136,6 +146,8 @@ public enum ArincVersion {
   V20(new Header01Spec(),
       new AirportSpec(),
       new AirportPrimaryExtensionSpec(),
+      new MsaSpec(),
+      new org.mitre.tdp.boogie.arinc.v19.TaaSpec(),
       new org.mitre.tdp.boogie.arinc.v20.RunwaySpec(),
       new LocalizerGlideSlopeSpec(),
       new org.mitre.tdp.boogie.arinc.v19.AirwayLegSpec(),
@@ -157,6 +169,8 @@ public enum ArincVersion {
   V20_NAV(new Header01Spec(),
       new AirportSpec(),
       new AirportPrimaryExtensionSpec(),
+      new MsaSpec(),
+      new org.mitre.tdp.boogie.arinc.v19.TaaSpec(),
       new org.mitre.tdp.boogie.arinc.v20.RunwaySpec(),
       new LocalizerGlideSlopeSpec(),
       new org.mitre.tdp.boogie.arinc.v19.AirwayLegSpec(),
@@ -175,6 +189,8 @@ public enum ArincVersion {
   V21(new Header01Spec(),
       new AirportSpec(),
       new AirportPrimaryExtensionSpec(),
+      new MsaSpec(),
+      new org.mitre.tdp.boogie.arinc.v21.TaaSpec(),
       new org.mitre.tdp.boogie.arinc.v20.RunwaySpec(),
       new LocalizerGlideSlopeSpec(),
       new org.mitre.tdp.boogie.arinc.v19.AirwayLegSpec(),
@@ -197,6 +213,8 @@ public enum ArincVersion {
   V21_NAV(new Header01Spec(),
       new AirportSpec(),
       new AirportPrimaryExtensionSpec(),
+      new MsaSpec(),
+      new org.mitre.tdp.boogie.arinc.v21.TaaSpec(),
       new org.mitre.tdp.boogie.arinc.v20.RunwaySpec(),
       new LocalizerGlideSlopeSpec(),
       new org.mitre.tdp.boogie.arinc.v19.AirwayLegSpec(),
@@ -216,6 +234,8 @@ public enum ArincVersion {
   V22(new Header01Spec(),
       new AirportSpec(),
       new AirportPrimaryExtensionSpec(),
+      new MsaSpec(),
+      new org.mitre.tdp.boogie.arinc.v21.TaaSpec(),
       new org.mitre.tdp.boogie.arinc.v22.RunwaySpec(),
       new LocalizerGlideSlopeSpec(),
       new org.mitre.tdp.boogie.arinc.v22.AirwayLegSpec(),
@@ -238,6 +258,8 @@ public enum ArincVersion {
   V22_NAV(new Header01Spec(),
       new AirportSpec(),
       new AirportPrimaryExtensionSpec(),
+      new MsaSpec(),
+      new org.mitre.tdp.boogie.arinc.v21.TaaSpec(),
       new org.mitre.tdp.boogie.arinc.v22.RunwaySpec(),
       new LocalizerGlideSlopeSpec(),
       new org.mitre.tdp.boogie.arinc.v22.AirwayLegSpec(),

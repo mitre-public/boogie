@@ -82,6 +82,16 @@ public interface Transition {
    */
   List<? extends Leg> legs();
 
+  /**
+   * The minimum sector altitudes referenced by this transition.
+   */
+  Optional<Msa> msa();
+
+  /**
+   * The terminal arrival area referenced by this transition.
+   */
+  Optional<Taa> taa();
+
   void accept(Visitor visitor);
 
   /**
@@ -105,6 +115,10 @@ public interface Transition {
 
     private final Set<CategoryOrType> categoryOrTypes;
 
+    private final Msa msa;
+
+    private final Taa taa;
+
     private int hashCode;
 
     private Standard(Builder builder) {
@@ -112,6 +126,8 @@ public interface Transition {
       this.transitionType = requireNonNull(builder.transitionType);
       this.legs = builder.legs;
       this.categoryOrTypes = builder.categoryOrTypes;
+      this.msa = builder.msa;
+      this.taa = builder.taa;
     }
 
     @Override
@@ -134,11 +150,24 @@ public interface Transition {
       return categoryOrTypes;
     }
 
+    @Override
+    public Optional<Msa> msa() {
+      return ofNullable(msa);
+    }
+
+    @Override
+    public Optional<Taa> taa() {
+      return ofNullable(taa);
+    }
+
     public Builder toBuilder() {
       return new Builder()
           .transitionIdentifier(transitionIdentifier)
           .transitionType(transitionType)
-          .legs(legs);
+          .legs(legs)
+          .categoryOrTypes(categoryOrTypes)
+          .msa(msa)
+          .taa(taa);
     }
 
     @Override
@@ -158,7 +187,9 @@ public interface Transition {
       return Objects.equals(transitionIdentifier, standard.transitionIdentifier)
           && transitionType == standard.transitionType
           && Objects.equals(legs, standard.legs)
-          && Objects.equals(categoryOrTypes, standard.categoryOrTypes);
+          && Objects.equals(categoryOrTypes, standard.categoryOrTypes)
+          && Objects.equals(msa, standard.msa)
+          && Objects.equals(taa, standard.taa);
     }
 
     @Override
@@ -170,7 +201,7 @@ public interface Transition {
     }
 
     private int computeHashCode() {
-      return Objects.hash(transitionIdentifier, transitionType, legs, categoryOrTypes);
+      return Objects.hash(transitionIdentifier, transitionType, legs, categoryOrTypes, msa, taa);
     }
 
     @Override
@@ -180,6 +211,8 @@ public interface Transition {
           ", transitionType=" + transitionType +
           ", legs=" + legs +
           ", categoryOrTypes=" + categoryOrTypes +
+          ", msa=" + msa +
+          ", taa=" + taa +
           '}';
     }
 
@@ -192,6 +225,10 @@ public interface Transition {
       private List<Leg> legs = new ArrayList<>();
 
       private Set<CategoryOrType> categoryOrTypes = new HashSet<>();
+
+      private Msa msa;
+
+      private Taa taa;
 
       private Builder() {
       }
@@ -229,6 +266,16 @@ public interface Transition {
        */
       public Builder categoryOrTypes(Set<? extends CategoryOrType> categoryOrTypes) {
         this.categoryOrTypes = new HashSet<>(categoryOrTypes);
+        return this;
+      }
+
+      public Builder msa(Msa msa) {
+        this.msa = msa;
+        return this;
+      }
+
+      public Builder taa(Taa taa) {
+        this.taa = taa;
         return this;
       }
 
@@ -273,6 +320,16 @@ public interface Transition {
     @Override
     public Set<CategoryOrType> categoryOrTypes() {
       return delegate.categoryOrTypes();
+    }
+
+    @Override
+    public Optional<Msa> msa() {
+      return delegate.msa();
+    }
+
+    @Override
+    public Optional<Taa> taa() {
+      return delegate.taa();
     }
 
     @Override

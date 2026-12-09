@@ -70,7 +70,8 @@ public class TestLidoProcedureAssemblerIntegration {
         ProcedureAssemblyStrategy.standard()
     );
 
-    proceduresByAirport = assembler.assemble(EmbeddedLidoFile.instance().arincProcedureLegs()).collect(Collectors.groupingBy(Procedure::airportIdentifier));
+    proceduresByAirport = assembler.assemble(EmbeddedLidoFile.instance().arincProcedureLegs(),
+        EmbeddedLidoFile.instance().arincMsas(), EmbeddedLidoFile.instance().arincTaas()).collect(Collectors.groupingBy(Procedure::airportIdentifier));
   }
 
   @Test

@@ -40,7 +40,12 @@ public final class ConvertingArincRecordMapper implements Function<ArincRecord, 
   private final DelegatingMapper<ArincHeaderOne> arincHeaderOnes;
   private final DelegatingMapper<ArincHeliport> arincHeliports;
 
+  private final DelegatingMapper<ArincMsa> arincMsas;
+  private final DelegatingMapper<ArincTaa> arincTaas;
+
   private ConvertingArincRecordMapper(Builder builder) {
+    this.arincMsas = new DelegatingMapper<>(builder.msaDelegator, builder.msaConverter);
+    this.arincTaas = new DelegatingMapper<>(builder.taaDelegator, builder.taaConverter);
     this.arincAirports = new DelegatingMapper<>(builder.airportDelegator, builder.airportConverter);
     this.arincAirportPrimaryExtensions = new DelegatingMapper<>(builder.airportContinuationDelegator, builder.airportContinuationConverter);
     this.arincRunways = new DelegatingMapper<>(builder.runwayDelegator, builder.runwayConverter);
@@ -113,6 +118,12 @@ public final class ConvertingArincRecordMapper implements Function<ArincRecord, 
     if(arincHeliports.test(arincRecord)) {
       return arincHeliports.apply(arincRecord);
     }
+    if (arincMsas.test(arincRecord)) {
+      return arincMsas.apply(arincRecord);
+    }
+    if (arincTaas.test(arincRecord)) {
+      return arincTaas.apply(arincRecord);
+    }
     return Optional.empty();
   }
 
@@ -172,6 +183,31 @@ public final class ConvertingArincRecordMapper implements Function<ArincRecord, 
     private Function<ArincRecord, Optional<ArincHeaderOne>> headerOneConverter;
     private Predicate<ArincRecord> heliportDelegator;
     private Function<ArincRecord, Optional<ArincHeliport>> heliportConverter;
+
+    private Predicate<ArincRecord> msaDelegator;
+    private Function<ArincRecord, Optional<ArincMsa>> msaConverter;
+    private Predicate<ArincRecord> taaDelegator;
+    private Function<ArincRecord, Optional<ArincTaa>> taaConverter;
+
+    public Builder msaDelegator(Predicate<ArincRecord> msaDelegator) {
+      this.msaDelegator = requireNonNull(msaDelegator);
+      return this;
+    }
+
+    public Builder msaConverter(Function<ArincRecord, Optional<ArincMsa>> msaConverter) {
+      this.msaConverter = requireNonNull(msaConverter);
+      return this;
+    }
+
+    public Builder taaDelegator(Predicate<ArincRecord> taaDelegator) {
+      this.taaDelegator = requireNonNull(taaDelegator);
+      return this;
+    }
+
+    public Builder taaConverter(Function<ArincRecord, Optional<ArincTaa>> taaConverter) {
+      this.taaConverter = requireNonNull(taaConverter);
+      return this;
+    }
 
     public Builder airportContinuationDelegator(Predicate<ArincRecord> airportContinuationDelegator) {
       this.airportContinuationDelegator = airportContinuationDelegator;

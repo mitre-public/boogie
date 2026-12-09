@@ -16,7 +16,9 @@ import org.mitre.tdp.boogie.PathTerminator;
 import org.mitre.tdp.boogie.RequiredNavigationEquipage;
 import org.mitre.tdp.boogie.TransitionType;
 import org.mitre.tdp.boogie.arinc.database.ArincDatabaseFactory;
+import org.mitre.tdp.boogie.arinc.model.ArincMsa;
 import org.mitre.tdp.boogie.arinc.model.ArincProcedureLeg;
+import org.mitre.tdp.boogie.arinc.model.ArincTaa;
 import org.mitre.tdp.boogie.arinc.v18.field.SectionCode;
 
 import com.google.common.collect.LinkedHashMultimap;
@@ -274,7 +276,7 @@ class TestProcedureTransitionCollection {
         ArincDatabaseFactory.emptyFixDatabase(),
         FixAssemblyStrategy.standard(),
         CAPTURE
-    ).assemble(input).toList();
+    ).assemble(input, List.of(), List.of()).toList();
     assertEquals(1, result.size());
     return result.get(0);
   }
@@ -310,7 +312,7 @@ class TestProcedureTransitionCollection {
 
         @Override
         public CapturedTransition convertTransition(ArincProcedureLeg representative, TransitionType type,
-                                                    List<ArincProcedureLeg> legs) {
+                                                    List<ArincProcedureLeg> legs, ArincMsa msa, ArincTaa taa) {
           return new CapturedTransition(representative, type, legs);
         }
 

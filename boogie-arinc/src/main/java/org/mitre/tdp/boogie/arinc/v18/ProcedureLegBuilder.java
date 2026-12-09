@@ -47,6 +47,7 @@ public final class ProcedureLegBuilder implements Function<ArincRecord, ArincPro
     Optional<Double> transitionAltitude = arincRecord.optionalField("transitionAltitude");
     Optional<Integer> speedLimit = arincRecord.optionalField("speedLimit");
     Optional<Double> verticalAngle = arincRecord.optionalField("verticalAngle");
+    Optional<String> centerFixMultipleCode = arincRecord.optionalField("multipleCodeOrTaaSectorIdentifier");
     Optional<String> centerFixIdentifier = arincRecord.optionalField("centerFixIdentifier");
     Optional<String> centerFixIcaoRegion = arincRecord.optionalField("centerFixIcaoRegion");
     Optional<SectionCode> centerFixSectionCode = arincRecord.optionalField("centerFixSectionCode");
@@ -94,6 +95,7 @@ public final class ProcedureLegBuilder implements Function<ArincRecord, ArincPro
         .speedLimit(speedLimit.orElse(null))
         .verticalAngle(verticalAngle.orElse(null))
         .centerFixIdentifier(centerFixIdentifier.orElse(null))
+        .centerFixMultipleCode(centerFixMultipleCode.orElse(null))
         .centerFixIcaoRegion(centerFixIcaoRegion.orElse(null))
         .centerFixSectionCode(centerFixSectionCode.orElse(null))
         .centerFixSubSectionCode(centerFixSubSectionCode.orElse(null))

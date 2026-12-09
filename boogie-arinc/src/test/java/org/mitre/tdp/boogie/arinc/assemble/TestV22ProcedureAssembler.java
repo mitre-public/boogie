@@ -65,7 +65,7 @@ public class TestV22ProcedureAssembler {
 
   @Test
   void testSidStarApproach() {
-    List<Procedure> procedures = assembler.assemble(records.arincProcedureLegs()).toList();
+    List<Procedure> procedures = assembler.assemble(records.arincProcedureLegs(), records.arincMsas(), records.arincTaas()).toList();
     Procedure blzzr6 = procedures.stream().filter(i -> i.procedureIdentifier().equals("BLZZR6")).findFirst().orElseThrow();
     Procedure jfund2 = procedures.stream().filter(i -> i.procedureIdentifier().equals("JFUND2")).findFirst().orElseThrow();
     Procedure r32 = procedures.stream().filter(i -> i.procedureIdentifier().equals("R32")).findFirst().orElseThrow();

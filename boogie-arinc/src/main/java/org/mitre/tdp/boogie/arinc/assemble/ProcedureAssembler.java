@@ -6,7 +6,10 @@ import org.mitre.caasd.commons.Pair;
 import org.mitre.tdp.boogie.*;
 import org.mitre.tdp.boogie.arinc.database.ArincFixDatabase;
 import org.mitre.tdp.boogie.arinc.database.ArincTerminalAreaDatabase;
+import org.mitre.tdp.boogie.arinc.database.ArincProcedureAltitudeDatabase;
+import org.mitre.tdp.boogie.arinc.model.ArincMsa;
 import org.mitre.tdp.boogie.arinc.model.ArincProcedureLeg;
+import org.mitre.tdp.boogie.arinc.model.ArincTaa;
 import org.mitre.tdp.boogie.arinc.v18.field.SectionCode;
 
 import java.util.Collection;
@@ -39,7 +42,10 @@ public interface ProcedureAssembler<P> {
     return new Standard<>(terminalDatabase, arincFixDatabase, fixStrategy, procedureStrategy);
   }
 
-  Stream<P> assemble(Collection<ArincProcedureLeg> legs);
+  /**
+   * Assembles procedures and resolves explicit MSA/TAA references on their transitions.
+   */
+  Stream<P> assemble(Collection<ArincProcedureLeg> legs, Collection<ArincMsa> msas, Collection<ArincTaa> taas);
 
   final class Standard<P, T, L, F> implements ProcedureAssembler<P> {
 
@@ -61,9 +67,9 @@ public interface ProcedureAssembler<P> {
     }
 
     @Override
-    public Stream<P> assemble(Collection<ArincProcedureLeg> arincProcedureLegs) {
-      return procedureGrouper.apply(arincProcedureLegs).stream()
-          .map(this::toProcedure);
+    public Stream<P> assemble(Collection<ArincProcedureLeg> legs, Collection<ArincMsa> msas, Collection<ArincTaa> taas) {
+      ArincProcedureAltitudeDatabase altitudeDatabase = new ArincProcedureAltitudeDatabase(msas, taas);
+      return procedureGrouper.apply(legs).stream().map(group -> toProcedure(group, altitudeDatabase));
     }
 
     /**
@@ -74,7 +80,7 @@ public interface ProcedureAssembler<P> {
      * 2. {@link #requiredEquipageClassifier} to up-level the detailed ARINC 424 procedure types (and qualifiers) into manageable
      * sub-categories of CONV/RNAV/RNP.
      */
-    private P toProcedure(List<ArincProcedureLeg> arincProcedureLegs) {
+    private P toProcedure(List<ArincProcedureLeg> arincProcedureLegs, ArincProcedureAltitudeDatabase altitudeDatabase) {
 
       // Procedure, airport, and subsection identifiers are shared by every leg in this group.
       ArincProcedureLeg representative = arincProcedureLegs.get(0);
@@ -97,14 +103,17 @@ public interface ProcedureAssembler<P> {
       RequiredNavigationEquipage equipage = requiredEquipageClassifier.apply(byType);
 
       List<T> transitions = byType.entries().stream()
-          .map(entry -> strategy.convertTransition(
-              entry.getValue().get(0),
-              entry.getKey(),
-              entry.getValue().stream().map(inflator).collect(Collectors.toList())
-          ))
+          .map(entry -> toTransition(entry.getKey(), entry.getValue(), altitudeDatabase))
           .collect(Collectors.toList());
 
       return strategy.convertProcedure(representative, equipage, transitions);
+    }
+
+    private T toTransition(TransitionType type, List<ArincProcedureLeg> legs, ArincProcedureAltitudeDatabase altitudeDatabase) {
+      ArincProcedureLeg representative = legs.get(0);
+
+      return strategy.convertTransition(representative, type, legs.stream().map(inflator).collect(Collectors.toList()),
+          altitudeDatabase.msaFor(representative).orElse(null), altitudeDatabase.taaFor(representative).orElse(null));
     }
 
     /**

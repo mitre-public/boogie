@@ -1,11 +1,11 @@
 package org.mitre.tdp.boogie.arinc.v20.field;
 
-import static com.google.common.collect.Sets.newHashSet;
-
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
-import org.mitre.tdp.boogie.arinc.FieldSpec;
+import org.mitre.tdp.boogie.arinc.SingleCharacterLookup;
+import org.mitre.tdp.boogie.arinc.TrimmableField;
 
 /**
  * The leg Inbound/Outbound Indicator is used to identify the Leg Length or Leg Time Field values
@@ -13,9 +13,12 @@ import org.mitre.tdp.boogie.arinc.FieldSpec;
  * racetrack course reversal.
  * <p>
  * The field will contain I for inbound or O for outbound. On SID/STAR/APPROACH records the field is populated
- * when the Path and Terminator in teh record is HA, HF, or HM only, otherwise it is left blank.
+ * when the Path and Terminator in the record is HA, HF, or HM only, otherwise it is left blank.
  */
-public final class LegInboundOutboundIndicator implements FieldSpec<String> {
+public final class LegInboundOutboundIndicator extends TrimmableField<String> {
+
+  private static final SingleCharacterLookup<String> VALUES = SingleCharacterLookup.of(Set.of("I", "O"), Function.identity());
+
   @Override
   public int fieldLength() {
     return 1;
@@ -27,11 +30,7 @@ public final class LegInboundOutboundIndicator implements FieldSpec<String> {
   }
 
   @Override
-  public Optional<String> parse(String source, int startOffset, int endOffset) {
-    return Optional.of(source.substring(startOffset, endOffset))
-        .map(String::trim)
-        .filter(allowedCodes::contains);
+  protected Optional<String> parseTrimmed(String source, int startOffset, int endOffset) {
+    return VALUES.parse(source, startOffset, endOffset);
   }
-
-  private static final Set<String> allowedCodes = newHashSet("I", "O");
 }

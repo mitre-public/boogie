@@ -16,13 +16,20 @@ import org.mitre.tdp.boogie.arinc.v18.field.CustomerAreaCode;
 import org.mitre.tdp.boogie.arinc.v18.field.DirectionRestriction;
 import org.mitre.tdp.boogie.arinc.v18.field.EuIndicator;
 import org.mitre.tdp.boogie.arinc.v18.field.Level;
+import org.mitre.tdp.boogie.arinc.v18.field.MagneticTrueIndicator;
+import org.mitre.tdp.boogie.arinc.v18.field.TaaProcedureTurn;
 import org.mitre.tdp.boogie.arinc.v18.field.TurnDirectionValid;
+import org.mitre.tdp.boogie.arinc.v20.field.LegInboundOutboundIndicator;
+import org.mitre.tdp.boogie.arinc.v21.field.GnssFmsIndicator;
 
 class TestRemainingFlagFields {
 
   private static final Set<String> LEGACY_TRUE_VALUES = Set.of("Y", "y", "TRUE", "True", "true", "YES", "Yes", "yes");
   private static final Set<String> LEGACY_LEVEL_VALUES = Set.of("B", "H", "L");
   private static final Set<String> LEGACY_DIRECTION_VALUES = Set.of(" ", "F", "B");
+  private static final Set<String> LEGACY_MAGNETIC_TRUE_VALUES = Set.of("M", "T");
+  private static final Set<String> LEGACY_INBOUND_OUTBOUND_VALUES = Set.of("I", "O");
+  private static final Set<String> LEGACY_GNSS_FMS_VALUES = Set.of("0", "1", "2", "3", "4", "A", "B", "C", "D", "P", "G", "L", "U");
   private static final Map<String, String> LEGACY_BOUNDARY_VALUES = Map.of(
       "U", "USA", "C", "CAN", "P", "PAC", "L", "LAM", "S", "SAM",
       "1", "SPA", "E", "EUR", "2", "EEU", "M", "MES", "A", "AFR"
@@ -43,7 +50,16 @@ class TestRemainingFlagFields {
           .filter(value -> !value.isEmpty())
           .map(LEGACY_BOUNDARY_VALUES::get)
           .map(CustomerAreaCode::valueOf)),
-      new LegacyField(new DirectionRestriction(), input -> Optional.of(input).filter(LEGACY_DIRECTION_VALUES::contains))
+      new LegacyField(new DirectionRestriction(), input -> Optional.of(input).filter(LEGACY_DIRECTION_VALUES::contains)),
+      new LegacyField(MagneticTrueIndicator.SPEC, input -> Optional.of(input.trim())
+          .filter(LEGACY_MAGNETIC_TRUE_VALUES::contains).map(MagneticTrueIndicator::valueOf)),
+      new LegacyField(new TaaProcedureTurn(), input -> switch (input) {
+        case "NOPT" -> Optional.of(false);
+        case "    " -> Optional.of(true);
+        default -> Optional.empty();
+      }),
+      new LegacyField(new LegInboundOutboundIndicator(), input -> Optional.of(input.trim()).filter(LEGACY_INBOUND_OUTBOUND_VALUES::contains)),
+      new LegacyField(new GnssFmsIndicator(), input -> Optional.of(input).filter(LEGACY_GNSS_FMS_VALUES::contains))
   );
 
   @Test
@@ -61,7 +77,7 @@ class TestRemainingFlagFields {
     for (String input : List.of(
         "", " ", "  ", "Y", "y", "N", "n", "T", "F", "0", "1", "false", "FALSE",
         " Y ", " y ", "YY", "Y Y", "Y\u0000Y", "SPEC", "BB", " B ", " H ", " L ",
-        "USA", " U ", "U U", "UU", " F ", " B ", "FB", "\ud83d\ude80"
+        "USA", " U ", "U U", "UU", " F ", " B ", "FB", "NOPT", " NOPT ", "    ", "   ", "\ud83d\ude80"
     )) {
       for (LegacyField field : FIELDS) {
         assertLegacyResult(field, input);
@@ -126,12 +142,16 @@ class TestRemainingFlagFields {
     assertSharedResults(Level.SPEC, List.of("B", "H", "L"));
     assertSharedResults(new BoundaryCode(), List.of("U", "C", "P", "L", "S", "1", "E", "2", "M", "A"));
     assertSharedResults(new DirectionRestriction(), List.of(" ", "F", "B"));
+    assertSharedResults(MagneticTrueIndicator.SPEC, List.of("M", "T", " M ", " T "));
+    assertSharedResults(new TaaProcedureTurn(), List.of("NOPT", "    "));
+    assertSharedResults(new LegInboundOutboundIndicator(), List.of("I", "O", " I ", " O "));
+    assertSharedResults(new GnssFmsIndicator(), List.of("0", "P", " "));
   }
 
   private static void assertPaddingMatchesLegacy(String padding) {
     for (LegacyField field : FIELDS) {
       assertLegacyResult(field, padding);
-      for (String value : List.of("Y", "y", "TRUE", "Yes", "B", "H", "L", "U", "1", "2", "F")) {
+      for (String value : List.of("Y", "y", "TRUE", "Yes", "B", "H", "L", "U", "1", "2", "F", "M", "T", "I", "O")) {
         assertLegacyResult(field, padding + value + padding);
       }
     }

@@ -133,6 +133,8 @@ class TestArincFixDatabase {
   private static ConvertingArincRecordConsumer newV18Consumer() {
     return new ConvertingArincRecordConsumer.Builder()
         .airportConverter(new AirportConverter())
+        .msaConverter(new MsaConverter())
+        .taaConverter(new TaaConverter())
         .airportContinuationConverter(new AirportPrimaryExtensionConverter())
         .airwayLegConverter(new AirwayLegConverter())
         .localizerGlideSlopeConverter(new LocalizerGlideSlopeConverter())

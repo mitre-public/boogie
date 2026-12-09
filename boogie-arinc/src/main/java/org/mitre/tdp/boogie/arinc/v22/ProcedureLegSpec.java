@@ -66,14 +66,14 @@ public final class ProcedureLegSpec extends RecordSpec {
         new RecordField<>(new LegInboundOutboundIndicator()),
         new RecordField<>("blank3", new BlankSpec(1)),
         new RecordField<>(new AltitudeDescription()),
-        new RecordField<>("atc", new BlankSpec(1)), // 5.81 just nope-ing out of this one
+        new RecordField<>("unparsedAtcIndicator", new BlankSpec(1)), // 5.81
         new RecordField<>("minAltitude1", new MinimumAltitude()),
         new RecordField<>("minAltitude2", new MinimumAltitude()),
         new RecordField<>(new TransitionAltitude()),
         new RecordField<>(new SpeedLimit()),
         new RecordField<>(new VerticalAngle()),
         new RecordField<>("centerFixIdentifier", new CenterFix()),
-        new RecordField<>("multiCd", new BlankSpec(1)), // 5.130 or 5.272 just nope-ing out of this one
+        new RecordField<>("multipleCodeOrTaaSectorIdentifier", new MultipleCode()), // MSA multiple code (5.130) or TAA sector identifier (5.272)
         new RecordField<>("centerFixIcaoRegion", new IcaoRegion()),
         new RecordField<>("centerFixSectionCode", SectionCode.SPEC),
         new RecordField<>("centerFixSubSectionCode", new SubSectionCode()),

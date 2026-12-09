@@ -143,9 +143,12 @@ ArincTerminalAreaDatabase terminalDatabase;
 // as well as inferring high-level equipage categories (RNP, RNAV, CONV) - in approach procedures the Missed Approach portion of the final is split off 
 // as a different transition within the approach procedure with TransitionType.MISSED
 List<ArincProcedureLeg> allProcedureLegs;
+List<ArincMsa> allMsas;
+List<ArincTaa> allTaas;
 
 // because the conversion to a procedure involves an aggregation step internally - the assembler must be applied to all the available legs at once
-List<Procedure> procedures = ProcedureAssembler.standard(terminalDatabase, arincFixDatabase).apply(allProcedureLegs);
+List<Procedure> procedures = ProcedureAssembler.standard(terminalDatabase, arincFixDatabase)
+    .assemble(allProcedureLegs, allMsas, allTaas).toList();
 
 // airway legs are sequenced by identifier and sequence number and split in accordance with the 424 airways sequencing logic
 List<ArincAirwayLeg> allAirwayLegs;
@@ -170,6 +173,48 @@ List<ArincWaypoint> allWaypoints;
 // fix assembly is a straightforward transform of the input data models - and so can be applied to one fix-like type at a time
 List<Fix> fixes = Stream.concat(allNdbNavaids.stream(), allVhfNavaids.stream(), allWaypoints.stream()).map(i -> FixAssembler.standard().assemble(i)).toList();
 ```
+
+### MSA and TAA records
+
+The full and NAV parsers for V18–V22 support airport and heliport MSA (`PS`/`HS`) and TAA (`PK`/`HK`) primary records.
+TAA uses separate layouts for V18, V19–V20, and V21–V22. Choose the version matching the source: unlike most record types,
+TAA field positions change between these versions. Sector altitudes are exposed in feet, radii in nautical miles, and bearings
+in degrees with the record's magnetic/true indicator preserved. TAA sectors also retain their procedure-turn requirement.
+
+The oneshot parser exposes MSA and TAA through its assembled procedures. For a lower-level pipeline, get the source records
+from `ConvertingArincRecordConsumer.snapshot()` and pass them into the procedure assembler.
+
+```java
+ConvertedArincRecords parsed = consumer.snapshot();
+List<Procedure> procedures = ProcedureAssembler.standard(terminalDatabase, arincFixDatabase)
+    .assemble(parsed.arincProcedureLegs(), parsed.arincMsas(), parsed.arincTaas())
+    .toList();
+
+for (Procedure procedure : procedures) {
+    List<Msa> msas = procedure.msas();
+    List<Taa> taas = procedure.taas();
+    procedure.transitions().forEach(transition -> {
+        Optional<Msa> msa = transition.msa();
+        Optional<Taa> taa = transition.taa();
+    });
+}
+```
+
+The standard strategy builds `Msa.Standard` and `Taa.Standard` values. The `Msa.Record` and `Taa.Record` on each transition
+preserve the corresponding ARINC record as `datum()`. Transitions expose these references as `Optional`s, with empty values
+for missing or ambiguous matches. Procedure queries collect distinct references from their transitions.
+Matching uses the source procedure's airport/heliport section, identifier and ICAO region. MSA matches the complete center-fix
+reference and multiple code. TAA matches the IAF identifier, sector, approach identifier and any specified category/route qualifiers;
+its pointer's ICAO/section fields are blank. References are resolved from the first leg of each transition. RF arc centers are
+excluded. MSA references can occur on SIDs, STARs, and approaches; TAA references apply to approaches.
+
+`assemble(legs, msas, taas)` requires all three collections; pass empty collections when the source has no MSA/TAA records.
+Every `ProcedureAssemblyStrategy` implements `convertTransition(..., ArincMsa, ArincTaa)` to handle the resolved references.
+`ConvertedArincRecords` and custom converter builders also require the MSA/TAA inputs.
+
+This support covers primary records only. TAA continuations can contain additional sectors and are not assembled, so the returned
+sector list may be incomplete when the source includes continuations. MSA parsing has been checked against local FAA and Lido
+datasets; TAA tests use synthetic records positioned from the ARINC standards because those datasets contain no PK/HK examples.
 
 ### Assembling 424 into your own models
 
@@ -200,7 +245,7 @@ ProcedureAssembler<MyCustomThing> myCustomProcedureAssembler = ProcedureAssemble
     ""
 );
 
-List<Procedure> procedures = myCustomProcedureAssembler.apply(procedureLegs);
+List<Procedure> procedures = myCustomProcedureAssembler.assemble(procedureLegs, allMsas, allTaas).toList();
 
 // similarly overridable things exist for the Airway and Airport assemblers - and are conceptually identical to the procedure one 
 // in terms of how they function

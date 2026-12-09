@@ -84,7 +84,8 @@ class TestCifpProcedureAssemblerIntegration {
         ProcedureAssemblyStrategy.standard()
     );
 
-    proceduresByAirport = assembler.assemble(EmbeddedCifpFile.instance().arincProcedureLegs()).collect(Collectors.groupingBy(Procedure::airportIdentifier));
+    proceduresByAirport = assembler.assemble(EmbeddedCifpFile.instance().arincProcedureLegs(),
+        EmbeddedCifpFile.instance().arincMsas(), EmbeddedCifpFile.instance().arincTaas()).collect(Collectors.groupingBy(Procedure::airportIdentifier));
     controlledAirspaceAssembler = ControlledAirspaceAssembler.standard(arincFixDatabase);
   }
 

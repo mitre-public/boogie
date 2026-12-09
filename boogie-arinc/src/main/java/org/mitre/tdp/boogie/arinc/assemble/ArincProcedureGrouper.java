@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.function.Function;
 
 import org.mitre.tdp.boogie.arinc.model.ArincProcedureLeg;
+import org.mitre.tdp.boogie.arinc.v18.field.SectionCode;
 
 /**
  * Groups ARINC procedure legs by the identity of their containing procedure without imposing an order across transitions.
@@ -28,6 +29,7 @@ final class ArincProcedureGrouper implements Function<Collection<ArincProcedureL
 
   private static ProcedureGroupKey groupKey(ArincProcedureLeg procedureLeg) {
     return new ProcedureGroupKey(
+        procedureLeg.sectionCode(),
         procedureLeg.airportIdentifier(),
         procedureLeg.airportIcaoRegion(),
         procedureLeg.sidStarIdentifier(),
@@ -36,6 +38,7 @@ final class ArincProcedureGrouper implements Function<Collection<ArincProcedureL
   }
 
   private record ProcedureGroupKey(
+      SectionCode sectionCode,
       String airportIdentifier,
       String airportIcaoRegion,
       String sidStarIdentifier,

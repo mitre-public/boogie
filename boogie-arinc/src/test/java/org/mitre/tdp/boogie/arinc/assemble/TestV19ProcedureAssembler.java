@@ -32,12 +32,14 @@ class TestV19ProcedureAssembler {
 
   private static ProcedureAssembler<Procedure> assembler;
 
+  private static ConvertedArincRecords testV18Records;
+
   @BeforeAll
   static void setup() {
     IsThisAPrimaryRecord isThisAPrimaryRecord = new IsThisAPrimaryRecord();
     ConvertingArincRecordConsumer consumer = ArincRecordConverterFactory.consumerForVersion(ArincVersion.V19);
     recordParser.parseAll(arincTestFile).stream().filter(isThisAPrimaryRecord).forEach(consumer);
-    ConvertedArincRecords testV18Records = consumer.snapshot();
+    testV18Records = consumer.snapshot();
 
     arincTerminalAreaDatabase = ArincDatabaseFactory.newTerminalAreaDatabase(
         testV18Records.arincAirports(),
@@ -67,7 +69,7 @@ class TestV19ProcedureAssembler {
   @Test
   void testAssemblyOfHUDSN1_SID() {
     Collection<ArincProcedureLeg> hudsn1LEgs = arincTerminalAreaDatabase.heliportsLegsForProcedure("KJRA", "K6", "HUDSN1");
-    Collection<Procedure> procedures = assembler.assemble(hudsn1LEgs).collect(Collectors.toSet());
+    Collection<Procedure> procedures = assembler.assemble(hudsn1LEgs, testV18Records.arincMsas(), testV18Records.arincTaas()).collect(Collectors.toSet());
     assertEquals(1, procedures.size());
     Procedure HUDSN1 = procedures.iterator().next();
     Map<String, Transition> transitions = HUDSN1.transitions().stream()
@@ -92,7 +94,7 @@ class TestV19ProcedureAssembler {
   void testAssemblyOfDEEZZ5_SID() {
     Collection<ArincProcedureLeg> DEEZZ5Legs = arincTerminalAreaDatabase.legsForProcedure("KJFK", "DEEZZ5");
 
-    Collection<Procedure> procedures = assembler.assemble(DEEZZ5Legs).collect(Collectors.toSet());
+    Collection<Procedure> procedures = assembler.assemble(DEEZZ5Legs, testV18Records.arincMsas(), testV18Records.arincTaas()).collect(Collectors.toSet());
 
     assertEquals(1, procedures.size(), "Expected the assembly of only one procedure (DEEZZ5) from DEEZZ5 legs.");
 
@@ -131,7 +133,7 @@ class TestV19ProcedureAssembler {
   void testAssemblyOfH22LZ_APPROACH() {
     Collection<ArincProcedureLeg> H22LZLegs = arincTerminalAreaDatabase.legsForProcedure("KJFK", "H22LZ");
 
-    Collection<Procedure> procedures = assembler.assemble(H22LZLegs).collect(Collectors.toSet());
+    Collection<Procedure> procedures = assembler.assemble(H22LZLegs, testV18Records.arincMsas(), testV18Records.arincTaas()).collect(Collectors.toSet());
 
     assertEquals(1, procedures.size(), "Expected the assembly of only one procedure (H22LZ) from H22LZ legs.");
 
@@ -171,7 +173,7 @@ class TestV19ProcedureAssembler {
   void testAssemblyOfI22L_APPROACH() {
     Collection<ArincProcedureLeg> I22LLegs = arincTerminalAreaDatabase.legsForProcedure("KJFK", "I22L");
 
-    Collection<Procedure> procedures = assembler.assemble(I22LLegs).collect(Collectors.toSet());
+    Collection<Procedure> procedures = assembler.assemble(I22LLegs, testV18Records.arincMsas(), testV18Records.arincTaas()).collect(Collectors.toSet());
 
     assertEquals(1, procedures.size(), "Expected the assembly of only one procedure (I22L) from I22L legs.");
 

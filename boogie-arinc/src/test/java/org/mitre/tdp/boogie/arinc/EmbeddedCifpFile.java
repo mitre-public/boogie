@@ -83,6 +83,14 @@ public final class EmbeddedCifpFile {
     return records.arincProcedureLegs();
   }
 
+  public Collection<ArincMsa> arincMsas() {
+    return records.arincMsas();
+  }
+
+  public Collection<ArincTaa> arincTaas() {
+    return records.arincTaas();
+  }
+
   public Collection<ArincGnssLandingSystem> arincGnssLandingSystems() {
     return records.arincGnssLandingSystems();
   }

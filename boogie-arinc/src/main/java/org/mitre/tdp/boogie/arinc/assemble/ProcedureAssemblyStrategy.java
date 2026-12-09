@@ -1,20 +1,26 @@
 package org.mitre.tdp.boogie.arinc.assemble;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import javax.annotation.Nullable;
 
 import org.mitre.tdp.boogie.CategoryOrType;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
+import org.mitre.tdp.boogie.Msa;
 import org.mitre.tdp.boogie.PathTerminator;
 import org.mitre.tdp.boogie.Procedure;
 import org.mitre.tdp.boogie.ProcedureType;
 import org.mitre.tdp.boogie.RequiredNavigationEquipage;
+import org.mitre.tdp.boogie.Taa;
 import org.mitre.tdp.boogie.Transition;
 import org.mitre.tdp.boogie.TransitionType;
 import org.mitre.tdp.boogie.TurnDirection;
+import org.mitre.tdp.boogie.arinc.model.ArincMsa;
 import org.mitre.tdp.boogie.arinc.model.ArincProcedureLeg;
+import org.mitre.tdp.boogie.arinc.model.ArincTaa;
+import org.mitre.tdp.boogie.arinc.v18.field.MagneticTrueIndicator;
 
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Range;
@@ -26,8 +32,7 @@ import org.mitre.tdp.boogie.util.StandardizedTransitionName;
 public interface ProcedureAssemblyStrategy<P, T, L, F> {
 
   /**
-   * Procedure assembly strategy for building {@link Procedure.Standard}, {@link Transition.Standard}, and {@link Leg.Standard}
-   * definitions from procedure records defined in a 424 file.
+   * Builds standard procedures, transitions, and legs from 424 records, including resolved MSA/TAA references.
    */
   static ProcedureAssemblyStrategy<Procedure, Transition, Leg, Fix> standard() {
     return new Standard();
@@ -58,8 +63,10 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
    * @param transitionType the inferred transition type, the transition type is useful for sequencing likely transition transit
    *                       order (e.g. {@code RUNWAY->COMMON->ENROUTE} for a SID)
    * @param legs           the sequence of converted procedure legs that make up the transition, converted with {@code .convertLeg(...)}
+   * @param msa            the MSA referenced by this transition, or null if absent or ambiguous
+   * @param taa            the TAA referenced by this transition, or null if absent or ambiguous
    */
-  T convertTransition(ArincProcedureLeg representative, TransitionType transitionType, List<L> legs);
+  T convertTransition(ArincProcedureLeg representative, TransitionType transitionType, List<L> legs, @Nullable ArincMsa msa, @Nullable ArincTaa taa);
 
   /**
    * Converts the provided procedure leg and its (optional) associated fix, (optional) recommended navaid, and (optional) center
@@ -116,7 +123,7 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
     private static final Set<CategoryOrType> DEFAULT = ImmutableSet.of(CategoryOrType.NOT_SPECIFIED);
 
     @Override
-    public Transition convertTransition(ArincProcedureLeg representative, TransitionType transitionType, List<Leg> legs) {
+    public Transition convertTransition(ArincProcedureLeg representative, TransitionType transitionType, List<Leg> legs, @Nullable ArincMsa msa, @Nullable ArincTaa taa) {
 
       String identifier = TransitionType.MISSED.equals(transitionType)
           ? "MISSED"
@@ -129,6 +136,8 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
           .transitionType(transitionType)
           .legs(legs)
           .categoryOrTypes(categoryOrType)
+          .msa(Optional.ofNullable(msa).map(this::convertMsa).orElse(null))
+          .taa(Optional.ofNullable(taa).map(this::convertTaa).orElse(null))
           .build();
     }
 
@@ -141,6 +150,24 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
           .requiredNavigationEquipage(requiredNavigationEquipage)
           .transitions(transitions)
           .build();
+    }
+
+    private Msa.Record<ArincMsa> convertMsa(ArincMsa msa) {
+      return Msa.record(msa, Msa.builder()
+          .centerFixIdentifier(msa.centerFixIdentifier())
+          .trueBearings(msa.magneticTrueIndicator() == MagneticTrueIndicator.T)
+          .sectors(msa.sectors())
+          .build());
+    }
+
+    private Taa.Record<ArincTaa> convertTaa(ArincTaa taa) {
+      return Taa.record(taa, Taa.builder()
+          .taaIafWaypointIdentifier(taa.taaIafWaypointIdentifier())
+          .taaSectorIdentifier(taa.taaSectorIdentifier())
+          .sectorBearingWaypointIdentifier(taa.sectorBearingWaypointIdentifier().orElse(null))
+          .trueBearings(taa.magneticTrueIndicator().filter(MagneticTrueIndicator.T::equals).isPresent())
+          .sectors(taa.sectors())
+          .build());
     }
 
     private TurnDirection toTurnDirection(org.mitre.tdp.boogie.arinc.v18.field.TurnDirection turnDirection) {

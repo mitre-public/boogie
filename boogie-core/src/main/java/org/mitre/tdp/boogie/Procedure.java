@@ -97,6 +97,20 @@ public interface Procedure {
   Collection<? extends Transition> transitions();
 
   /**
+   * The distinct minimum sector altitude records referenced by the procedure's transitions.
+   */
+  default List<Msa> msas() {
+    return transitions().stream().flatMap(transition -> transition.msa().stream()).distinct().collect(toList());
+  }
+
+  /**
+   * The distinct terminal arrival areas referenced by the procedure's transitions.
+   */
+  default List<Taa> taas() {
+    return transitions().stream().flatMap(transition -> transition.taa().stream()).distinct().collect(toList());
+  }
+
+  /**
    * Returns the collection of transitions which represent the "initial" or "entry" transitions into the Procedure. Preference
    * order for these by {@link ProcedureType} is:
    * <ol>

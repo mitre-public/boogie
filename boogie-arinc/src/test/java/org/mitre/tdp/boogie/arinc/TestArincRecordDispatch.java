@@ -267,6 +267,8 @@ class TestArincRecordDispatch {
         record('P', ' ', 'H'),
         record('P', ' ', 'I'),
         record('P', ' ', 'T'),
+        record('P', ' ', 'S'),
+        record('P', ' ', 'K'),
         record('H', ' ', 'A'),
         record('H', ' ', 'C'),
         record('H', ' ', 'D'),
@@ -275,6 +277,8 @@ class TestArincRecordDispatch {
         record('H', ' ', 'H'),
         record('H', ' ', 'I'),
         record('H', ' ', 'T'),
+        record('H', ' ', 'S'),
+        record('H', ' ', 'K'),
         record('P', 'N', 'C')
     ).toList();
   }
@@ -289,6 +293,7 @@ class TestArincRecordDispatch {
     record[21] = '0';
     record[22] = '0';
     record[24] = '0';
+    record[29] = '0';
     record[38] = '0';
     return new String(record);
   }

@@ -21,6 +21,8 @@ public final class ArincRecordConverterFactory {
   private static ConvertingArincRecordConsumer.Builder standardConsumer() {
     return new ConvertingArincRecordConsumer.Builder()
         .airportConverter(new AirportConverter())
+        .msaConverter(new MsaConverter())
+        .taaConverter(new TaaConverter())
         .airportContinuationConverter(new AirportPrimaryExtensionConverter())
         .airwayLegConverter(new AirwayLegConverter())
         .localizerGlideSlopeConverter(new LocalizerGlideSlopeConverter())
@@ -41,7 +43,11 @@ public final class ArincRecordConverterFactory {
   private static ConvertingArincRecordMapper.Builder standardMapper() {
     return new ConvertingArincRecordMapper.Builder()
         .airportDelegator(new AirportValidator())
+        .msaDelegator(new MsaValidator())
+        .taaDelegator(new TaaValidator())
         .airportConverter(new AirportConverter())
+        .msaConverter(new MsaConverter())
+        .taaConverter(new TaaConverter())
         .airportContinuationConverter(new AirportPrimaryExtensionConverter())
         .airportContinuationDelegator(new AirportPrimaryExtensionValidator())
         .airwayLegDelegator(new AirwayLegValidator())
@@ -99,15 +105,18 @@ public final class ArincRecordConverterFactory {
       case V18, V18_NAV, V18_AIRSPACE -> standardConsumer()
           .holdingPatternConverter(new org.mitre.tdp.boogie.arinc.v18.HoldingPatternConverter());
       case V19, V19_NAV -> standardConsumer()
+          .taaConverter(new org.mitre.tdp.boogie.arinc.v19.TaaConverter())
           .airwayLegConverter(new org.mitre.tdp.boogie.arinc.v19.AirwayLegConverter())
           .holdingPatternConverter(new org.mitre.tdp.boogie.arinc.v19.HoldingPatternConverter())
           .restrictiveAirspaceConverter(new org.mitre.tdp.boogie.arinc.v19.RestrictiveAirspaceLegConverter());
       case V20, V20_NAV -> standardConsumer()
+          .taaConverter(new org.mitre.tdp.boogie.arinc.v19.TaaConverter())
           .airwayLegConverter(new org.mitre.tdp.boogie.arinc.v19.AirwayLegConverter())
           .holdingPatternConverter(new org.mitre.tdp.boogie.arinc.v20.HoldingPatternConverter())
           .procedureLegConverter(new org.mitre.tdp.boogie.arinc.v20.ProcedureLegConverter())
           .restrictiveAirspaceConverter(new org.mitre.tdp.boogie.arinc.v19.RestrictiveAirspaceLegConverter());
       case V21, V21_NAV -> standardConsumer()
+          .taaConverter(new org.mitre.tdp.boogie.arinc.v21.TaaConverter())
           .airwayLegConverter(new org.mitre.tdp.boogie.arinc.v19.AirwayLegConverter())
           .holdingPatternConverter(new org.mitre.tdp.boogie.arinc.v20.HoldingPatternConverter())
           .gnssLandingSystemConverter(new org.mitre.tdp.boogie.arinc.v21.GnssLandingSystemConverter())
@@ -116,6 +125,7 @@ public final class ArincRecordConverterFactory {
           .helipadConverter(new org.mitre.tdp.boogie.arinc.v21.HelipadConverter())
           .restrictiveAirspaceConverter(new org.mitre.tdp.boogie.arinc.v19.RestrictiveAirspaceLegConverter());
       case V22, V22_NAV -> standardConsumer()
+          .taaConverter(new org.mitre.tdp.boogie.arinc.v21.TaaConverter())
           .airwayLegConverter(new org.mitre.tdp.boogie.arinc.v22.AirwayLegConverter())
           .holdingPatternConverter(new org.mitre.tdp.boogie.arinc.v20.HoldingPatternConverter())
           .gnssLandingSystemConverter(new org.mitre.tdp.boogie.arinc.v21.GnssLandingSystemConverter())
@@ -147,17 +157,23 @@ public final class ArincRecordConverterFactory {
           .holdingPatternConverter(new org.mitre.tdp.boogie.arinc.v18.HoldingPatternConverter())
           .build();
       case V19, V19_NAV -> standardMapper()
+          .taaConverter(new org.mitre.tdp.boogie.arinc.v19.TaaConverter())
+          .taaDelegator(new org.mitre.tdp.boogie.arinc.v19.TaaValidator())
           .airwayLegConverter(new org.mitre.tdp.boogie.arinc.v19.AirwayLegConverter())
           .holdingPatternConverter(new org.mitre.tdp.boogie.arinc.v19.HoldingPatternConverter())
           .restrictiveAirspaceConverter(new org.mitre.tdp.boogie.arinc.v19.RestrictiveAirspaceLegConverter())
           .build();
       case V20, V20_NAV -> standardMapper()
+          .taaConverter(new org.mitre.tdp.boogie.arinc.v19.TaaConverter())
+          .taaDelegator(new org.mitre.tdp.boogie.arinc.v19.TaaValidator())
           .airwayLegConverter(new org.mitre.tdp.boogie.arinc.v19.AirwayLegConverter())
           .holdingPatternConverter(new org.mitre.tdp.boogie.arinc.v20.HoldingPatternConverter())
           .procedureLegConverter(new org.mitre.tdp.boogie.arinc.v20.ProcedureLegConverter())
           .restrictiveAirspaceConverter(new org.mitre.tdp.boogie.arinc.v19.RestrictiveAirspaceLegConverter())
           .build();
       case V21, V21_NAV -> standardMapper()
+          .taaConverter(new org.mitre.tdp.boogie.arinc.v21.TaaConverter())
+          .taaDelegator(new org.mitre.tdp.boogie.arinc.v21.TaaValidator())
           .airwayLegConverter(new org.mitre.tdp.boogie.arinc.v19.AirwayLegConverter())
           .holdingPatternConverter(new org.mitre.tdp.boogie.arinc.v20.HoldingPatternConverter())
           .gnssLandingSystemConverter(new org.mitre.tdp.boogie.arinc.v21.GnssLandingSystemConverter())
@@ -167,6 +183,8 @@ public final class ArincRecordConverterFactory {
           .helipadConverter(new org.mitre.tdp.boogie.arinc.v21.HelipadConverter())
           .build();
       case V22, V22_NAV -> standardMapper()
+          .taaConverter(new org.mitre.tdp.boogie.arinc.v21.TaaConverter())
+          .taaDelegator(new org.mitre.tdp.boogie.arinc.v21.TaaValidator())
           .airwayLegConverter(new org.mitre.tdp.boogie.arinc.v22.AirwayLegConverter())
           .holdingPatternConverter(new org.mitre.tdp.boogie.arinc.v20.HoldingPatternConverter())
           .gnssLandingSystemConverter(new org.mitre.tdp.boogie.arinc.v21.GnssLandingSystemConverter())
