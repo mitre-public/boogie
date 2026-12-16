@@ -9,7 +9,6 @@ import java.util.Optional;
 import java.util.function.Function;
 
 import com.google.common.collect.Range;
-import org.mitre.caasd.commons.Course;
 
 /**
  * A leg (as would or could be flown by an aircraft) from the perspective of Boogie. This class represents a superset of features
@@ -62,23 +61,9 @@ public interface Leg {
   }
 
   /**
-   * Returns a new constrained instance of a builder for {@link Leg.Standard} specific to {@link PathTerminator#AF} legs.
-   *
-   * <p>This builder contains a subset of the setters available on the {@link Standard.Builder} and will throw exceptions when
-   * building if the required fields aren't present.
-   */
-  static AfBuilder afBuilder(Fix associatedFix, Fix recommendedNavaid, int sequenceNumber, double outboundMagneticCourse) {
-    return new AfBuilder()
-        .associatedFix(associatedFix)
-        .recommendedNavaid(recommendedNavaid)
-        .sequenceNumber(sequenceNumber)
-        .outboundMagneticCourse(outboundMagneticCourse);
-  }
-
-  /**
    * Returns an AF leg builder initialized with an outbound course whose north reference is explicit.
    */
-  static AfBuilder afBuilder(Fix associatedFix, Fix recommendedNavaid, int sequenceNumber, ReferencedCourse outboundCourse) {
+  static AfBuilder afBuilder(Fix associatedFix, Fix recommendedNavaid, int sequenceNumber, Course outboundCourse) {
     return new AfBuilder()
         .associatedFix(associatedFix)
         .recommendedNavaid(recommendedNavaid)
@@ -116,14 +101,10 @@ public interface Leg {
     return new TfBuilder().associatedFix(associatedFix).sequenceNumber(sequenceNumber);
   }
 
-  static CfBuilder cfBuilder(Fix associatedFix, int sequenceNumber, double outboundMagneticCourse) {
-    return new CfBuilder().associatedFix(associatedFix).sequenceNumber(sequenceNumber).outboundMagneticCourse(outboundMagneticCourse);
-  }
-
   /**
    * Returns a CF leg builder initialized with an outbound course whose north reference is explicit.
    */
-  static CfBuilder cfBuilder(Fix associatedFix, int sequenceNumber, ReferencedCourse outboundCourse) {
+  static CfBuilder cfBuilder(Fix associatedFix, int sequenceNumber, Course outboundCourse) {
     return new CfBuilder().associatedFix(associatedFix).sequenceNumber(sequenceNumber).outboundCourse(outboundCourse);
   }
 
@@ -166,41 +147,8 @@ public interface Leg {
    */
   int sequenceNumber();
 
-  /**
-   * The magnetic course to fly on the current leg - when considering triples of legs this is referred to as the outbound
-   * magnetic course.
-   * <br>
-   * For non-airway legs the inbound magnetic course is taken to be the outbound magnetic course of the previous leg.
-   */
-  Optional<Double> outboundMagneticCourse();
-
-  /**
-   * The true course to fly on the current leg, when the course was supplied with reference to true north.
-   *
-   * <p>This default preserves compatibility with implementations created before true outbound courses were supported. A leg must
-   * not provide both a magnetic and true outbound course.
-   */
-  default Optional<Double> outboundTrueCourse() {
-    return Optional.empty();
-  }
-
-  /**
-   * The outbound course together with the north reference used to express it.
-   * <p>
-   * Existing implementations which provide only {@link #outboundMagneticCourse()} are represented as magnetic courses. A leg
-   * must not provide both a magnetic and true outbound course.
-   */
-  default Optional<ReferencedCourse> outboundCourse() {
-    Optional<Double> magnetic = requireNonNull(outboundMagneticCourse(), "Default implementation of outboundMagneticCourse() cannot be null.");
-    Optional<Double> truth = requireNonNull(outboundTrueCourse(), "Default implementation of outboundTrueCourse() cannot be null.");
-
-    if (magnetic.isPresent() && truth.isPresent()) {
-      throw new IllegalStateException("Default implementation of outboundCourse() cannot have both magnetic and true outbound courses.");
-    }
-
-    return magnetic.map(ReferencedCourse::magnetic)
-        .or(() -> truth.map(ReferencedCourse::trueCourse));
-  }
+  /** The published outbound course and any resolved true and magnetic values. */
+  Optional<Course> outboundCourse();
 
   /**
    * For legs with a recommended navaid this is the distance in nm to that navaid.
@@ -321,7 +269,7 @@ public interface Leg {
 
     private final int sequenceNumber;
 
-    private final ReferencedCourse outboundCourse;
+    private final Course outboundCourse;
 
     private final Double rho;
 
@@ -399,21 +347,7 @@ public interface Leg {
     }
 
     @Override
-    public Optional<Double> outboundMagneticCourse() {
-      return outboundCourse()
-          .filter(course -> CourseReference.MAGNETIC.equals(course.reference()))
-          .map(ReferencedCourse::degrees);
-    }
-
-    @Override
-    public Optional<Double> outboundTrueCourse() {
-      return outboundCourse()
-          .filter(course -> CourseReference.TRUE.equals(course.reference()))
-          .map(ReferencedCourse::degrees);
-    }
-
-    @Override
-    public Optional<ReferencedCourse> outboundCourse() {
+    public Optional<Course> outboundCourse() {
       return Optional.ofNullable(outboundCourse);
     }
 
@@ -580,7 +514,7 @@ public interface Leg {
       private Fix centerFix;
       private final PathTerminator pathTerminator;
       private Integer sequenceNumber;
-      private ReferencedCourse outboundCourse;
+      private Course outboundCourse;
       private Double rho;
       private Double theta;
       private Double rnp;
@@ -619,21 +553,7 @@ public interface Leg {
         return this;
       }
 
-      public Builder outboundMagneticCourse(Double outboundMagneticCourse) {
-        this.outboundCourse = Optional.ofNullable(outboundMagneticCourse)
-            .map(ReferencedCourse::magnetic)
-            .orElse(null);
-        return this; //don't love it, but its better than breaking everyone.
-      }
-
-      public Builder outboundTrueCourse(Double outboundTrueCourse) {
-        this.outboundCourse = Optional.ofNullable(outboundTrueCourse)
-            .map(ReferencedCourse::trueCourse)
-            .orElse(null);
-        return this; //for symmetry with outboundMagneticCourse
-      }
-
-      public Builder outboundCourse(ReferencedCourse outboundCourse) {
+      public Builder outboundCourse(Course outboundCourse) {
         this.outboundCourse = outboundCourse;
         return this;
       }
@@ -755,17 +675,7 @@ public interface Leg {
     }
 
     @Override
-    public Optional<Double> outboundMagneticCourse() {
-      return delegate.outboundMagneticCourse();
-    }
-
-    @Override
-    public Optional<Double> outboundTrueCourse() {
-      return delegate.outboundTrueCourse();
-    }
-
-    @Override
-    public Optional<ReferencedCourse> outboundCourse() {
+    public Optional<Course> outboundCourse() {
       return delegate.outboundCourse();
     }
 
@@ -906,17 +816,7 @@ public interface Leg {
       return this;
     }
 
-    public AfBuilder outboundMagneticCourse(double outboundMagneticCourse) {
-      this.delegate.outboundMagneticCourse(outboundMagneticCourse);
-      return this;
-    }
-
-    public AfBuilder outboundTrueCourse(double outboundTrueCourse) {
-      this.delegate.outboundTrueCourse(outboundTrueCourse);
-      return this;
-    }
-
-    public AfBuilder outboundCourse(ReferencedCourse outboundCourse) {
+    public AfBuilder outboundCourse(Course outboundCourse) {
       this.delegate.outboundCourse(requireNonNull(outboundCourse));
       return this;
     }
@@ -970,17 +870,7 @@ public interface Leg {
       return this;
     }
 
-    public CaBuilder outboundMagneticCourse(double outboundMagneticCourse) {
-      this.delegate.outboundMagneticCourse(outboundMagneticCourse);
-      return this;
-    }
-
-    public CaBuilder outboundTrueCourse(double outboundTrueCourse) {
-      this.delegate.outboundTrueCourse(outboundTrueCourse);
-      return this;
-    }
-
-    public CaBuilder outboundCourse(ReferencedCourse outboundCourse) {
+    public CaBuilder outboundCourse(Course outboundCourse) {
       this.delegate.outboundCourse(requireNonNull(outboundCourse));
       return this;
     }
@@ -1025,17 +915,7 @@ public interface Leg {
       return this;
     }
 
-    public CdBuilder outboundMagneticCourse(double outboundMagneticCourse) {
-      this.delegate.outboundMagneticCourse(outboundMagneticCourse);
-      return this;
-    }
-
-    public CdBuilder outboundTrueCourse(double outboundTrueCourse) {
-      this.delegate.outboundTrueCourse(outboundTrueCourse);
-      return this;
-    }
-
-    public CdBuilder outboundCourse(ReferencedCourse outboundCourse) {
+    public CdBuilder outboundCourse(Course outboundCourse) {
       this.delegate.outboundCourse(requireNonNull(outboundCourse));
       return this;
     }
@@ -1092,17 +972,7 @@ public interface Leg {
       return this;
     }
 
-    public CfBuilder outboundMagneticCourse(Double outboundMagneticCourse) {
-      this.delegate.outboundMagneticCourse(outboundMagneticCourse);
-      return this;
-    }
-
-    public CfBuilder outboundTrueCourse(Double outboundTrueCourse) {
-      this.delegate.outboundTrueCourse(outboundTrueCourse);
-      return this;
-    }
-
-    public CfBuilder outboundCourse(ReferencedCourse outboundCourse) {
+    public CfBuilder outboundCourse(Course outboundCourse) {
       this.delegate.outboundCourse(outboundCourse);
       return this;
     }
@@ -1320,17 +1190,7 @@ public interface Leg {
       return this;
     }
 
-    public TfBuilder outboundMagneticCourse(Double outboundMagneticCourse) {
-      this.delegate.outboundMagneticCourse(outboundMagneticCourse);
-      return this;
-    }
-
-    public TfBuilder outboundTrueCourse(Double outboundTrueCourse) {
-      this.delegate.outboundTrueCourse(outboundTrueCourse);
-      return this;
-    }
-
-    public TfBuilder outboundCourse(ReferencedCourse outboundCourse) {
+    public TfBuilder outboundCourse(Course outboundCourse) {
       this.delegate.outboundCourse(outboundCourse);
       return this;
     }

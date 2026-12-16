@@ -141,7 +141,7 @@ class CifpXmlRoutesTest {
 
   private static ConvertedArincRecords records(List<ArincAirwayLeg> airways, List<ArincProcedureLeg> procedures) {
     return new ConvertedArincRecords(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-        airways, procedures, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of());
+        airways, procedures, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of());
   }
 
   private static void put(char[] target, int offset, String value) {

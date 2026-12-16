@@ -16,6 +16,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.Airway;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
@@ -205,8 +206,8 @@ public class AirwayAssemblerTest {
     var airway = assembler.assemble(List.of(source)).findFirst().orElseThrow();
     assertAll(
         () -> assertTrue(airway.legs().get(0).outboundCourse().isEmpty()),
-        () -> assertEquals(180.0, airway.legs().get(1).outboundTrueCourse().orElseThrow()),
-        () -> assertTrue(airway.legs().get(1).outboundMagneticCourse().isEmpty())
+        () -> assertEquals(180.0, airway.legs().get(1).outboundCourse().flatMap(Course::trueDegrees).orElseThrow()),
+        () -> assertTrue(airway.legs().get(1).outboundCourse().flatMap(Course::magneticDegrees).isEmpty())
     );
   }
 

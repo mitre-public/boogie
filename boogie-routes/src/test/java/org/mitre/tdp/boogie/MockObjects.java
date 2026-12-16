@@ -42,7 +42,8 @@ public final class MockObjects {
   }
 
   public static Leg leg(String name, double lat, double lon, PathTerminator type, int sequence, Double crs) {
-    return Leg.builder(type, sequence).associatedFix(fix(name, lat, lon)).outboundMagneticCourse(crs).build();
+    return Leg.builder(type, sequence).associatedFix(fix(name, lat, lon))
+        .outboundCourse(crs == null ? null : Course.magnetic(crs)).build();
   }
 
   public static Leg TF(String name, double lat, double lon) {

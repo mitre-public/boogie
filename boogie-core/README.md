@@ -18,22 +18,21 @@ utility classes for commonly encountered situations when working with navigation
 
 `Airport.courseReference()` retains the airport's declared `TRUE` or `MAGNETIC` reference.
 An empty value means mixed or unspecified data, so use the individual course references.
-`Leg.outboundCourse()` returns a `ReferencedCourse` containing both degrees and reference;
-`Runway.course()` is already resolved to true degrees.
+`Leg.outboundCourse()` returns a Boogie `Course` that retains the published degrees and north reference.
+`Runway.course()` returns a CAASD Commons course in true degrees.
 
 ```java
-ReferencedCourse published = ReferencedCourse.of(125.0, CourseReference.TRUE);
+Course published = Course.magnetic(125.0).withMagneticVariation(MagneticVariation.ofDegrees(12.0));
 Leg leg = Leg.builder(PathTerminator.CF, 10).outboundCourse(published).build();
-Optional<Double> trueCourse = leg.outboundCourse()
-    .map(course -> course.trueDegrees(() -> applicableMagneticVariation));
+Optional<Double> trueCourse = leg.outboundCourse().flatMap(Course::trueDegrees);
+Optional<Double> magneticCourse = leg.outboundCourse().flatMap(Course::magneticDegrees);
 ```
 
-Use `ReferencedCourse.of(degrees, reference)` when the reference comes from data, or
+Use `Course.of(degrees, reference)` when the reference comes from data, or
 `magnetic(degrees)` and `trueCourse(degrees)` when it is known at the call site.
-Construction preserves the published degrees; it does not perform a conversion.
-The variation supplier is called only for a magnetic course. True courses pass through unchanged.
-The legacy `outboundMagneticCourse()` accessor excludes true courses; use `outboundCourse()`
-when processing either reference. Theta remains a magnetic radial relative to the recommended navaid.
+`withMagneticVariation(variation)` makes both representations available. If the variation is unavailable,
+the accessor for the other reference returns an empty value. `trueDegrees(supplier)` supports a contextual
+fallback for consumers that can resolve the variation later. Theta remains a magnetic radial relative to the recommended navaid.
 
 ### Navigation interfaces
 

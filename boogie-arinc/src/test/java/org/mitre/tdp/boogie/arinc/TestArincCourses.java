@@ -10,7 +10,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.mitre.tdp.boogie.CourseReference;
-import org.mitre.tdp.boogie.ReferencedCourse;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.arinc.v18.field.OutboundMagneticCourse;
 
 class TestArincCourses {
@@ -25,8 +25,8 @@ class TestArincCourses {
     )));
 
     assertAll(
-        () -> assertEquals(ReferencedCourse.trueCourse(125), ArincCourses.parse(record, "trueCourse").orElseThrow()),
-        () -> assertEquals(ReferencedCourse.magnetic(125), ArincCourses.parse(record, "magneticCourse").orElseThrow()),
+        () -> assertEquals(Course.trueCourse(125), ArincCourses.parse(record, "trueCourse").orElseThrow()),
+        () -> assertEquals(Course.magnetic(125), ArincCourses.parse(record, "magneticCourse").orElseThrow()),
         () -> assertTrue(ArincCourses.parse(record, "blankCourse").isEmpty()),
         () -> assertTrue(ArincCourses.parse(record, "invalidCourse").isEmpty()),
         () -> assertTrue(ArincCourses.parse(record, "missingCourse").isEmpty())
@@ -35,12 +35,12 @@ class TestArincCourses {
 
   @Test
   void parentDeclarationChangesOnlyUnmarkedReference() {
-    ReferencedCourse unmarked = ReferencedCourse.magnetic(125);
-    ReferencedCourse explicitTrue = ReferencedCourse.trueCourse(126);
-    ReferencedCourse inheritedTrue = ArincCourses.withDefaultReference(unmarked, CourseReference.TRUE);
+    Course unmarked = Course.magnetic(125);
+    Course explicitTrue = Course.trueCourse(126);
+    Course inheritedTrue = ArincCourses.withDefaultReference(unmarked, CourseReference.TRUE);
 
     assertAll(
-        () -> assertEquals(ReferencedCourse.trueCourse(125), inheritedTrue),
+        () -> assertEquals(Course.trueCourse(125), inheritedTrue),
         () -> assertNotSame(unmarked, inheritedTrue),
         () -> assertEquals(CourseReference.MAGNETIC, unmarked.reference()),
         () -> assertSame(unmarked, ArincCourses.withDefaultReference(unmarked, CourseReference.MAGNETIC)),

@@ -11,6 +11,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.mitre.caasd.commons.LatLong;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.ConformablePoint;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
@@ -69,7 +70,7 @@ class TestRfFeatureExtractor {
   @Test
   void testRfScorerLeftWith0Crossing() {
     Leg rf = RF();
-    when(rf.outboundMagneticCourse()).thenReturn(Optional.of(265.0));
+    when(rf.outboundCourse()).thenReturn(Optional.of(Course.magnetic(265.0)));
 
     FlyableLeg consecutiveLegs = new FlyableLeg(TF(), rf, null, dummyRoute());
 
@@ -237,7 +238,7 @@ class TestRfFeatureExtractor {
     when(leg.rnp()).thenReturn(Optional.of(0.5));
     when(leg.theta()).thenReturn(Optional.of(6.5));
     when(leg.routeDistance()).thenReturn(Optional.of(2.2));
-    when(leg.outboundMagneticCourse()).thenReturn(Optional.of(326.6));
+    when(leg.outboundCourse()).thenReturn(Optional.of(Course.magnetic(326.6)));
     when(leg.turnDirection()).thenReturn(Optional.of(TurnDirection.left()));
 
     return leg;

@@ -10,6 +10,7 @@ import java.io.InputStream;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Tag("LIDO")
 @Tag("INTEGRATION")
@@ -37,6 +38,11 @@ public class OneShotRecordParserLidoIntegrationTest {
     long procedureTransitionCount = records.procedures().stream()
         .mapToLong(procedure -> procedure.transitions().size())
         .sum();
+    boolean hasDesignVariationCourses = records.procedures().stream()
+        .flatMap(procedure -> procedure.transitions().stream())
+        .flatMap(transition -> transition.legs().stream())
+        .flatMap(leg -> leg.outboundCourse().stream())
+        .anyMatch(course -> course.trueDegrees().isPresent() && course.magneticDegrees().isPresent());
     long oibbN13lMissedApproaches = records.procedures().stream()
         .filter(procedure -> "OIBB".equals(procedure.airportIdentifier()))
         .filter(procedure -> "N13L".equals(procedure.procedureIdentifier()))
@@ -55,6 +61,7 @@ public class OneShotRecordParserLidoIntegrationTest {
         () -> assertEquals(101085, records.procedures().size(), "Procedures"),
         () -> assertEquals(245880, procedureTransitionCount, "Procedure Transitions"),
         () -> assertEquals(862176, procedureLegCount, "Procedure Legs"),
+        () -> assertTrue(hasDesignVariationCourses, "Procedure extensions resolve both course references"),
         () -> assertEquals(2, oibbN13lMissedApproaches, "Multiple missed approaches"),
         () -> assertEquals(357, records.firUirs().size(), "FIRs and UIRs"),
         () -> assertEquals(13232, records.controlledAirspaces().size(), "Controlled Airspaces"),

@@ -5,7 +5,7 @@ import javax.annotation.Nullable;
 
 import org.mitre.tdp.boogie.CourseReference;
 import org.mitre.tdp.boogie.MagneticVariation;
-import org.mitre.tdp.boogie.ReferencedCourse;
+import org.mitre.tdp.boogie.Course;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -16,7 +16,7 @@ public final class DafifCourses {
 
   private DafifCourses() {}
 
-  public static Optional<ReferencedCourse> parse(String course) {
+  public static Optional<Course> parse(String course) {
     if (course.endsWith("G")) {
       LOG.warn("Cannot represent DAFIF grid course '{}' without a grid reference", course);
       return Optional.empty();
@@ -25,7 +25,7 @@ public final class DafifCourses {
     boolean trueCourse = course.endsWith("T");
     String degrees = trueCourse ? course.substring(0, course.length() - 1) : course;
     try {
-      return Optional.of(ReferencedCourse.of(Double.parseDouble(degrees),
+      return Optional.of(Course.of(Double.parseDouble(degrees),
           trueCourse ? CourseReference.TRUE : CourseReference.MAGNETIC));
     } catch (NumberFormatException e) {
       LOG.warn("Unable to parse DAFIF course value: '{}'", course);

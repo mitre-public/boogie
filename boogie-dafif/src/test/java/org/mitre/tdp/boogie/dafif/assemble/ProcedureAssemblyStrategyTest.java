@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.MagneticVariation;
@@ -39,8 +40,8 @@ class ProcedureAssemblyStrategyTest {
     var withFix = ProcedureAssemblyStrategy.standard().convertLeg(source, fix, null, null);
     var withNav = ProcedureAssemblyStrategy.standard().convertLeg(source, fix, nav, null);
     assertAll(
-        () -> assertEquals(341.0, withFix.outboundTrueCourse().orElseThrow()),
-        () -> assertEquals(341.0, withNav.outboundTrueCourse().orElseThrow())
+        () -> assertEquals(341.0, withFix.outboundCourse().flatMap(Course::trueDegrees).orElseThrow()),
+        () -> assertEquals(341.0, withNav.outboundCourse().flatMap(Course::trueDegrees).orElseThrow())
     );
   }
 
@@ -63,10 +64,10 @@ class ProcedureAssemblyStrategyTest {
     var unknownVariation = assemble(Map.of("terminalMagneticCourse", "341.T"));
     var navaidCourse = assemble(Map.of("terminalMagneticCourse", "341.T", "navaid1MagneticVariation", "-10.000000"));
     assertAll(
-        () -> assertEquals(341.0, trueCourse.outboundTrueCourse().orElseThrow()),
-        () -> assertEquals(341.0, magneticCourse.outboundMagneticCourse().orElseThrow(), 1e-9),
-        () -> assertEquals(341.0, unknownVariation.outboundTrueCourse().orElseThrow()),
-        () -> assertEquals(341.0, navaidCourse.outboundTrueCourse().orElseThrow())
+        () -> assertEquals(341.0, trueCourse.outboundCourse().flatMap(Course::trueDegrees).orElseThrow()),
+        () -> assertEquals(341.0, magneticCourse.outboundCourse().flatMap(Course::magneticDegrees).orElseThrow(), 1e-9),
+        () -> assertEquals(341.0, unknownVariation.outboundCourse().flatMap(Course::trueDegrees).orElseThrow()),
+        () -> assertEquals(341.0, navaidCourse.outboundCourse().flatMap(Course::trueDegrees).orElseThrow())
     );
   }
 

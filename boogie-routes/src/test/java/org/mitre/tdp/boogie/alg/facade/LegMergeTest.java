@@ -16,6 +16,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mitre.caasd.commons.LatLong;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.alg.resolve.ElementType;
@@ -78,6 +79,6 @@ class LegMergeTest {
   }
 
   private static ExpandedRouteLeg leg(ElementType type, int sequence) {
-    return new ExpandedRouteLeg(type.name(), type, "", Leg.cfBuilder(JOIN, sequence, (double) sequence).build());
+    return new ExpandedRouteLeg(type.name(), type, "", Leg.cfBuilder(JOIN, sequence, Course.magnetic((double) sequence)).build());
   }
 }

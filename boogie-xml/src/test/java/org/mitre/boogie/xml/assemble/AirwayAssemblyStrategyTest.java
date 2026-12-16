@@ -11,7 +11,7 @@ import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.PathTerminator;
-import org.mitre.tdp.boogie.ReferencedCourse;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.boogie.xml.model.ArincAirway;
 import org.mitre.boogie.xml.model.ArincAirwayLeg;
 
@@ -69,7 +69,7 @@ class AirwayAssemblyStrategyTest {
         () -> assertEquals(10, result.sequenceNumber()),
         () -> assertEquals("JMACK", result.associatedFix().orElseThrow().fixIdentifier()),
         () -> assertEquals("DTW", result.recommendedNavaid().orElseThrow().fixIdentifier()),
-        () -> assertEquals(90.5, result.outboundMagneticCourse().orElseThrow(), 0.01),
+        () -> assertEquals(90.5, result.outboundCourse().flatMap(Course::magneticDegrees).orElseThrow(), 0.01),
         () -> assertEquals(45.0, result.theta().orElseThrow(), 0.01),
         () -> assertEquals(10.0, result.rho().orElseThrow(), 0.01),
         () -> assertEquals(2.0, result.rnp().orElseThrow(), 0.01),
@@ -98,7 +98,7 @@ class AirwayAssemblyStrategyTest {
     for (boolean isTrue : new boolean[] {true, false}) {
       ArincAirwayLeg source = ArincAirwayLeg.builder().sequenceNumber(10)
           .outboundCourseValue(90.0).outboundCourseIsTrue(isTrue).build();
-      var expected = isTrue ? ReferencedCourse.trueCourse(90.0) : ReferencedCourse.magnetic(90.0);
+      var expected = isTrue ? Course.trueCourse(90.0) : Course.magnetic(90.0);
       assertEquals(expected, STRATEGY.convertLeg(source, fix, null).outboundCourse().orElseThrow());
     }
   }
@@ -114,8 +114,8 @@ class AirwayAssemblyStrategyTest {
     Leg result = STRATEGY.convertLeg(leg, null, null);
 
     assertAll(
-        () -> assertEquals(125., result.outboundTrueCourse().orElseThrow()),
-        () -> assertTrue(result.outboundMagneticCourse().isEmpty())
+        () -> assertEquals(125., result.outboundCourse().flatMap(Course::trueDegrees).orElseThrow()),
+        () -> assertTrue(result.outboundCourse().flatMap(Course::magneticDegrees).isEmpty())
     );
   }
 }

@@ -8,7 +8,7 @@ import org.mitre.tdp.boogie.CourseReference;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.PathTerminator;
-import org.mitre.tdp.boogie.ReferencedCourse;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.boogie.xml.model.ArincAirway;
 import org.mitre.boogie.xml.model.ArincAirwayLeg;
 
@@ -61,7 +61,7 @@ public interface AirwayAssemblyStrategy<A, F, L> {
           .associatedFix(associatedFix)
           .recommendedNavaid(recommendedNavaid)
           .outboundCourse(leg.outboundCourseValue()
-              .map(value -> ReferencedCourse.of(value, reference))
+              .map(value -> Course.of(value, reference))
               .orElse(null))
           .theta(leg.theta().orElse(null))
           .rho(leg.rho().orElse(null))

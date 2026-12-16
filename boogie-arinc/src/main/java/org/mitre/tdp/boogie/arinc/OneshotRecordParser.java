@@ -137,7 +137,7 @@ public final class OneshotRecordParser<APT, RWY, FIX, LEG, TRS, AWY, PRC, AIR, A
         .addAirports(assembleAirports(arincTerminalAreaDatabase, convertedRecords.arincAirports()))
         .addFixes(assembleFixes(identityFixStrategy, convertedRecords.arincWaypoints(), convertedRecords.arincNdbNavaids(), convertedRecords.arincVhfNavaids()))
         .addAirways(assembleAirways(arincFixDatabase, identityFixStrategy, convertedRecords.arincAirwayLegs()))
-        .addProcedures(assembleProcedures(arincFixDatabase, arincTerminalAreaDatabase, identityFixStrategy, convertedRecords.arincProcedureLegs(), convertedRecords.arincMsas(), convertedRecords.arincTaas()))
+        .addProcedures(assembleProcedures(arincFixDatabase, arincTerminalAreaDatabase, identityFixStrategy, convertedRecords))
         .addFirUirs(assembleFirUirs(convertedRecords.arincFirUirLegs()))
         .addControlledAirspaces(assembleControlledAirspaces(arincFixDatabase, identityFixStrategy, convertedRecords.arincControlledAirspaceLegs()))
         .addRestrictiveAirspaces(assembleRestrictiveAirspaces(convertedRecords.arincRestrictiveAirspaceLegs()))
@@ -165,15 +165,17 @@ public final class OneshotRecordParser<APT, RWY, FIX, LEG, TRS, AWY, PRC, AIR, A
     return consumer.snapshot();
   }
 
-  private Collection<PRC> assembleProcedures(ArincFixDatabase arincFixDatabase, ArincTerminalAreaDatabase arincTerminalAreaDatabase, FixAssemblyStrategy<FIX> identityFixStrategy, Collection<ArincProcedureLeg> procedureLegs, Collection<ArincMsa> msas, Collection<ArincTaa> taas) {
+  private Collection<PRC> assembleProcedures(ArincFixDatabase arincFixDatabase, ArincTerminalAreaDatabase arincTerminalAreaDatabase,
+      FixAssemblyStrategy<FIX> identityFixStrategy, ConvertedArincRecords records) {
     ProcedureAssembler<PRC> assembler = ProcedureAssembler.withStrategy(
         arincTerminalAreaDatabase,
         arincFixDatabase,
         identityFixStrategy,
-        procedureStrategy
+        procedureStrategy,
+        records.arincProcedureDesignVariations()
     );
 
-    return assembler.assemble(procedureLegs, msas, taas).toList();
+    return assembler.assemble(records.arincProcedureLegs(), records.arincMsas(), records.arincTaas()).toList();
   }
 
   private Collection<AWY> assembleAirways(ArincFixDatabase arincFixDatabase, FixAssemblyStrategy<FIX> identityFixStrategy,
@@ -229,7 +231,8 @@ public final class OneshotRecordParser<APT, RWY, FIX, LEG, TRS, AWY, PRC, AIR, A
 
     private final ArincVersion version;
 
-    private Predicate<ArincRecord> keepRecord = new IsThisAPrimaryRecord().or(new IsThisAHeader());
+    private Predicate<ArincRecord> keepRecord = new IsThisAPrimaryRecord().or(new IsThisAHeader())
+        .or(ArincProcedureDesignVariation::isExtension);
 
     private AirportAssemblyStrategy<APT, RWY, HLPD> airportStrategy;
 
@@ -254,7 +257,7 @@ public final class OneshotRecordParser<APT, RWY, FIX, LEG, TRS, AWY, PRC, AIR, A
     /**
      * A predicate used to decide what records are kept for processing.
      * <p>
-     * The default implementation will keep all primary records and headers.
+     * The default keeps primary records, headers, and procedure design variation extensions.
      * @param keepRecord the predicate
      * @return this builder.
      */

@@ -10,6 +10,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.mitre.caasd.commons.LatLong;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.ConformablePoint;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
@@ -52,7 +53,7 @@ class TestMagneticVariationResolver {
 
   @Test
   void testTrueOutboundCourseDoesNotResolveMagneticVariation() {
-    Leg leg = Leg.builder(PathTerminator.VM, 0).outboundTrueCourse(125.).build();
+    Leg leg = Leg.builder(PathTerminator.VM, 0).outboundCourse(Course.trueCourse(125.)).build();
     FlyableLeg flyableLeg = new FlyableLeg(null, leg, null, Route.newRoute(Collections.emptyList(), new Object()));
 
     assertEquals(125., RESOLVER.outboundTrueCourse(null, flyableLeg).orElseThrow());
@@ -62,7 +63,7 @@ class TestMagneticVariationResolver {
   void testThetaRemainsMagneticWhenOutboundCourseIsTrue() {
     Leg leg = Leg.builder(PathTerminator.AF, 0)
         .recommendedNavaid(navaid())
-        .outboundTrueCourse(125.)
+        .outboundCourse(Course.trueCourse(125.))
         .theta(100.)
         .build();
     FlyableLeg flyableLeg = new FlyableLeg(null, leg, null, Route.newRoute(Collections.emptyList(), new Object()));

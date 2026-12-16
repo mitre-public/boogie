@@ -5,12 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Answers.CALLS_REAL_METHODS;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import java.time.Duration;
-import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.mitre.caasd.commons.LatLong;
@@ -58,19 +54,19 @@ class LegTest {
   @Test
   void testOutboundCourseReferenceAndToBuilder() {
     Leg.Standard magnetic = Leg.builder(PathTerminator.CA, 1)
-        .outboundMagneticCourse(94.0)
+        .outboundCourse(Course.magnetic(94.0))
         .build();
     Leg.Standard truth = Leg.builder(PathTerminator.CA, 1)
-        .outboundTrueCourse(94.0)
+        .outboundCourse(Course.trueCourse(94.0))
         .build();
 
     assertAll(
-        () -> assertEquals(94.0, magnetic.outboundMagneticCourse().orElseThrow()),
-        () -> assertFalse(magnetic.outboundTrueCourse().isPresent()),
-        () -> assertEquals(ReferencedCourse.magnetic(94.0), magnetic.outboundCourse().orElseThrow()),
-        () -> assertFalse(truth.outboundMagneticCourse().isPresent()),
-        () -> assertEquals(94.0, truth.outboundTrueCourse().orElseThrow()),
-        () -> assertEquals(ReferencedCourse.trueCourse(94.0), truth.outboundCourse().orElseThrow()),
+        () -> assertEquals(94.0, magnetic.outboundCourse().flatMap(Course::magneticDegrees).orElseThrow()),
+        () -> assertFalse(magnetic.outboundCourse().flatMap(Course::trueDegrees).isPresent()),
+        () -> assertEquals(Course.magnetic(94.0), magnetic.outboundCourse().orElseThrow()),
+        () -> assertFalse(truth.outboundCourse().flatMap(Course::magneticDegrees).isPresent()),
+        () -> assertEquals(94.0, truth.outboundCourse().flatMap(Course::trueDegrees).orElseThrow()),
+        () -> assertEquals(Course.trueCourse(94.0), truth.outboundCourse().orElseThrow()),
         () -> assertEquals(truth, truth.toBuilder().build()),
         () -> assertNotEquals(magnetic, truth)
     );
@@ -79,39 +75,28 @@ class LegTest {
   @Test
   void testOutboundCourseBuilderSettersReplaceThePreviousReference() {
     Leg leg = Leg.builder(PathTerminator.CA, 1)
-        .outboundTrueCourse(94.0)
-        .outboundMagneticCourse(95.0)
+        .outboundCourse(Course.trueCourse(94.0))
+        .outboundCourse(Course.magnetic(95.0))
         .build();
 
     assertAll(
-        () -> assertEquals(ReferencedCourse.magnetic(95.0), leg.outboundCourse().orElseThrow()),
-        () -> assertEquals(95.0, leg.outboundMagneticCourse().orElseThrow()),
-        () -> assertTrue(leg.outboundTrueCourse().isEmpty())
+        () -> assertEquals(Course.magnetic(95.0), leg.outboundCourse().orElseThrow()),
+        () -> assertEquals(95.0, leg.outboundCourse().flatMap(Course::magneticDegrees).orElseThrow()),
+        () -> assertTrue(leg.outboundCourse().flatMap(Course::trueDegrees).isEmpty())
     );
   }
 
   @Test
   void testRecordDelegatesTrueOutboundCourse() {
     Leg.Standard delegate = Leg.builder(PathTerminator.CA, 1)
-        .outboundTrueCourse(94.0)
+        .outboundCourse(Course.trueCourse(94.0))
         .build();
     Leg.Record<String> record = Leg.record("source", delegate);
 
     assertAll(
         () -> assertEquals(delegate.outboundCourse(), record.outboundCourse()),
-        () -> assertEquals(delegate.outboundTrueCourse(), record.outboundTrueCourse()),
-        () -> assertTrue(record.outboundMagneticCourse().isEmpty())
-    );
-  }
-
-  @Test
-  void testLegacyImplementationGetsCanonicalMagneticCourseFromDefaultMethod() {
-    Leg legacy = mock(Leg.class, CALLS_REAL_METHODS);
-    when(legacy.outboundMagneticCourse()).thenReturn(Optional.of(94.0));
-
-    assertAll(
-        () -> assertTrue(legacy.outboundTrueCourse().isEmpty()),
-        () -> assertEquals(ReferencedCourse.magnetic(94.0), legacy.outboundCourse().orElseThrow())
+        () -> assertEquals(delegate.outboundCourse().flatMap(Course::trueDegrees), record.outboundCourse().flatMap(Course::trueDegrees)),
+        () -> assertTrue(record.outboundCourse().flatMap(Course::magneticDegrees).isEmpty())
     );
   }
 
@@ -137,7 +122,7 @@ class LegTest {
         .holdTime(Duration.ofSeconds(10))
         .isFlyOverFix(true)
         .isPublishedHoldingFix(true)
-        .outboundMagneticCourse(10.)
+        .outboundCourse(Course.magnetic(10.))
         .routeDistance(10.)
         .theta(10.)
         .routeDistance(10.)

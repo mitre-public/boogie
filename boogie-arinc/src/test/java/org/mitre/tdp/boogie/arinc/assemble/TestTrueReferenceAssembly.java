@@ -3,14 +3,21 @@ package org.mitre.tdp.boogie.arinc.assemble;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mitre.tdp.boogie.arinc.v18.TestAirportSpec.CYYH;
 
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mitre.tdp.boogie.*;
 import org.mitre.tdp.boogie.arinc.ArincRecordParser;
+import org.mitre.tdp.boogie.arinc.ArincVersion;
+import org.mitre.tdp.boogie.arinc.OneshotRecordParser;
 import org.mitre.tdp.boogie.arinc.database.ArincDatabaseFactory;
 import org.mitre.tdp.boogie.arinc.model.ArincAirport;
 import org.mitre.tdp.boogie.arinc.model.ArincHeliport;
@@ -39,6 +46,56 @@ class TestTrueReferenceAssembly {
   );
 
   @Test
+  void appliesProcedureAndLegDesignVariationsFromContinuations() {
+    String first = N15.get(0).substring(0, 70) + "3500" + N15.get(0).substring(74);
+    String second = N15.get(1);
+    String missed = N15.get(7);
+    String differentQualifier = second.substring(0, 118) + "B" + second.substring(119);
+
+    var primaryOnly = assembleV22(List.of(first, second, missed));
+    var withExtensions = assembleV22(List.of(extension(second, "W0080L"), first, second,
+        extension(differentQualifier, "E0990L"), missed, extension(first, "E0120P")));
+
+    assertEquals(primaryOnly.keySet(), withExtensions.keySet());
+    assertAll(
+        () -> assertTrue(primaryOnly.get(10).outboundCourse().flatMap(Course::trueDegrees).isEmpty()),
+        () -> assertCourse(withExtensions.get(10), CourseReference.MAGNETIC, 350.0, 2.0),
+        () -> assertCourse(withExtensions.get(20), CourseReference.TRUE, 133.0, 125.0),
+        () -> assertCourse(withExtensions.get(60), CourseReference.TRUE, 113.0, 125.0)
+    );
+  }
+
+  @Test
+  void honorsTrueNorthDesignVariationOnAnUnmarkedCourse() {
+    String first = N15.get(0).substring(0, 70) + "3500" + N15.get(0).substring(74);
+    var legs = assembleV22(List.of(first, extension(first, "T0000P")));
+
+    assertCourse(legs.get(10), CourseReference.TRUE, 350.0, 350.0);
+  }
+
+  private static void assertCourse(Leg leg, CourseReference reference, double magnetic, double truth) {
+    Course course = leg.outboundCourse().orElseThrow();
+    assertAll(
+        () -> assertEquals(reference, course.reference()),
+        () -> assertEquals(magnetic, course.magneticDegrees().orElseThrow()),
+        () -> assertEquals(truth, course.trueDegrees().orElseThrow())
+    );
+  }
+
+  private static Map<Integer, Leg> assembleV22(List<String> rows) {
+    var input = new ByteArrayInputStream(String.join("\n", rows).getBytes(StandardCharsets.US_ASCII));
+    var records = OneshotRecordParser.standard(ArincVersion.V22).assembleFrom(input);
+    return records.procedures().stream().flatMap(procedure -> procedure.transitions().stream())
+        .flatMap(transition -> transition.legs().stream())
+        .collect(Collectors.toMap(Leg::sequenceNumber, Function.identity()));
+  }
+
+  private static String extension(String primary, String variationAndScope) {
+    return primary.substring(0, 38) + "2E" + " ".repeat(20) + variationAndScope + " ".repeat(52)
+        + primary.substring(118, 121) + "  " + primary.substring(123);
+  }
+
+  @Test
   void assemblesEveryCyyhN15LegIncludingTrueCourses() {
     ArincAirport airport = airport();
     List<ArincProcedureLeg> source = N15.stream().map(TestTrueReferenceAssembly::parse).toList();
@@ -47,9 +104,9 @@ class TestTrueReferenceAssembly {
     assertAll(
         () -> assertEquals(8, legs.size()),
         () -> assertEquals(4, legs.stream().filter(leg -> leg.outboundCourse().isPresent()).count()),
-        () -> assertEquals(1, legs.stream().filter(leg -> leg.outboundCourse().equals(Optional.of(ReferencedCourse.trueCourse(350.0)))).count()),
-        () -> assertEquals(3, legs.stream().filter(leg -> leg.outboundCourse().equals(Optional.of(ReferencedCourse.trueCourse(125.0)))).count()),
-        () -> assertTrue(legs.stream().allMatch(leg -> leg.outboundMagneticCourse().isEmpty())),
+        () -> assertEquals(1, legs.stream().filter(leg -> leg.outboundCourse().equals(Optional.of(Course.trueCourse(350.0)))).count()),
+        () -> assertEquals(3, legs.stream().filter(leg -> leg.outboundCourse().equals(Optional.of(Course.trueCourse(125.0)))).count()),
+        () -> assertTrue(legs.stream().allMatch(leg -> leg.outboundCourse().flatMap(Course::magneticDegrees).isEmpty())),
         () -> assertTrue(legs.stream().anyMatch(leg -> leg.pathTerminator() == PathTerminator.PI)),
         () -> assertTrue(legs.stream().anyMatch(leg -> leg.pathTerminator() == PathTerminator.HM))
     );
@@ -64,7 +121,7 @@ class TestTrueReferenceAssembly {
         .build();
     String raw = N15.get(0);
     ArincProcedureLeg source = parse(raw.substring(0, 70) + course + raw.substring(74));
-    ReferencedCourse original = source.outboundCourse().orElseThrow();
+    Course original = source.outboundCourse().orElseThrow();
     Leg result = assemble(List.of(source), List.of(airport), List.of()).get(0);
 
     assertAll(
@@ -77,7 +134,7 @@ class TestTrueReferenceAssembly {
 
   @Test
   void missingAirportDoesNotInventTrueReference() {
-    ArincProcedureLeg source = parse(N15.get(0)).toBuilder().outboundCourse(ReferencedCourse.magnetic(125.0)).build();
+    ArincProcedureLeg source = parse(N15.get(0)).toBuilder().outboundCourse(Course.magnetic(125.0)).build();
     assertEquals(source.outboundCourse(), assemble(List.of(source), List.of(), List.of()).get(0).outboundCourse());
   }
 
@@ -86,14 +143,14 @@ class TestTrueReferenceAssembly {
     ArincAirport trueAirport = airport();
     ArincAirport magneticAirport = trueAirport.toBuilder().airportIcaoRegion("ZZ")
         .magneticTrueIndicator(MagneticTrueIndicator.M).build();
-    ArincProcedureLeg trueLeg = parse(N15.get(0)).toBuilder().outboundCourse(ReferencedCourse.magnetic(125.0)).build();
+    ArincProcedureLeg trueLeg = parse(N15.get(0)).toBuilder().outboundCourse(Course.magnetic(125.0)).build();
     ArincProcedureLeg magneticLeg = trueLeg.toBuilder().airportIcaoRegion("ZZ")
-        .outboundCourse(ReferencedCourse.magnetic(126.0)).build();
-    List<ReferencedCourse> courses = assemble(List.of(trueLeg, magneticLeg), List.of(trueAirport, magneticAirport), List.of())
+        .outboundCourse(Course.magnetic(126.0)).build();
+    List<Course> courses = assemble(List.of(trueLeg, magneticLeg), List.of(trueAirport, magneticAirport), List.of())
         .stream().map(leg -> leg.outboundCourse().orElseThrow()).toList();
     assertAll(
         () -> assertEquals(2, courses.size()),
-        () -> assertTrue(courses.containsAll(List.of(ReferencedCourse.trueCourse(125.0), ReferencedCourse.magnetic(126.0))))
+        () -> assertTrue(courses.containsAll(List.of(Course.trueCourse(125.0), Course.magnetic(126.0))))
     );
   }
 
@@ -104,7 +161,7 @@ class TestTrueReferenceAssembly {
         .heliportIdentifier("CYYH").heliportIcaoRegion("CY")
         .latitude(69.55).longitude(-93.58).magneticTrueIndicator(MagneticTrueIndicator.T)
         .fileRecordNumber(1).cycleDate("2605").build();
-    ArincProcedureLeg source = parse(N15.get(0)).toBuilder().outboundCourse(ReferencedCourse.magnetic(125.0)).build();
+    ArincProcedureLeg source = parse(N15.get(0)).toBuilder().outboundCourse(Course.magnetic(125.0)).build();
     ArincProcedureLeg helicopterLeg = source.toBuilder().sectionCode(SectionCode.H).build();
     assertAll(
         () -> assertEquals(CourseReference.MAGNETIC, assemble(List.of(source), List.of(), List.of(heliport)).get(0).outboundCourse().orElseThrow().reference()),
@@ -113,11 +170,11 @@ class TestTrueReferenceAssembly {
 
     // P and H records may share a procedure group; either section may be encountered first.
     for (List<ArincProcedureLeg> order : List.of(List.of(source, helicopterLeg), List.of(helicopterLeg, source))) {
-      List<ReferencedCourse> courses = assemble(order, List.of(), List.of(heliport)).stream()
+      List<Course> courses = assemble(order, List.of(), List.of(heliport)).stream()
           .map(leg -> leg.outboundCourse().orElseThrow()).toList();
       assertAll(
           () -> assertEquals(2, courses.size()),
-          () -> assertTrue(courses.containsAll(List.of(ReferencedCourse.magnetic(125.0), ReferencedCourse.trueCourse(125.0))))
+          () -> assertTrue(courses.containsAll(List.of(Course.magnetic(125.0), Course.trueCourse(125.0))))
       );
     }
   }

@@ -263,6 +263,7 @@ class TestArincRecordDispatch {
         record('P', ' ', 'D'),
         record('P', ' ', 'E'),
         record('P', ' ', 'F'),
+        procedureExtensionRecord(),
         record('P', ' ', 'G'),
         record('P', ' ', 'H'),
         record('P', ' ', 'I'),
@@ -308,6 +309,13 @@ class TestArincRecordDispatch {
     char[] record = record('P', ' ', 'A').toCharArray();
     record[21] = '2';
     record[22] = 'E';
+    return new String(record);
+  }
+
+  private static String procedureExtensionRecord() {
+    char[] record = record('P', ' ', 'F').toCharArray();
+    record[38] = '2';
+    record[39] = 'E';
     return new String(record);
   }
 

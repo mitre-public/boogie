@@ -45,7 +45,7 @@ class CifpXmlPointsTest {
         .heliportName("SECOND SOURCE NAME").build();
     ConvertedArincRecords records = new ConvertedArincRecords(
         List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(first, second), List.of(), List.of());
+        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(first, second), List.of(), List.of(), List.of());
     var publication = new AeroPublication();
     var refs = new CifpXmlReferences();
 
@@ -85,7 +85,7 @@ class CifpXmlPointsTest {
     var heliportFix = airportFix.toBuilder().sectionCode(SectionCode.H).build();
     ConvertedArincRecords records = new ConvertedArincRecords(
         List.of(airport), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(airportFix, heliportFix), List.of(), List.of(),
-        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(heliport), List.of(), List.of());
+        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(heliport), List.of(), List.of(), List.of());
     AeroPublication publication = new AeroPublication();
     var refs = new CifpXmlReferences();
 
@@ -106,7 +106,7 @@ class CifpXmlPointsTest {
         .flatMap(new HeliportConverter()).orElseThrow();
     ConvertedArincRecords records = new ConvertedArincRecords(
         List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(source), List.of(), List.of());
+        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(source), List.of(), List.of(), List.of());
     AeroPublication publication = new AeroPublication();
 
     CifpXmlPoints.populate(records, publication, new CifpXmlReferences());
@@ -127,7 +127,7 @@ class CifpXmlPointsTest {
         .flatMap(new VhfNavaidConverter()).orElseThrow();
     ConvertedArincRecords records = new ConvertedArincRecords(
         List.of(), List.of(), List.of(), List.of(), List.of(), List.of(source), List.of(), List.of(), List.of(),
-        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of());
+        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of());
     AeroPublication publication = new AeroPublication();
     CifpXmlReferences refs = new CifpXmlReferences();
 

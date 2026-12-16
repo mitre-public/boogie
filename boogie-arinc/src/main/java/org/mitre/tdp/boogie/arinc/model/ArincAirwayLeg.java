@@ -5,7 +5,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 import org.mitre.tdp.boogie.CourseReference;
-import org.mitre.tdp.boogie.ReferencedCourse;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.arinc.v18.field.BoundaryCode;
 import org.mitre.tdp.boogie.arinc.v18.field.ContinuationRecordNumber;
 import org.mitre.tdp.boogie.arinc.v18.field.CruiseTableIndicator;
@@ -146,7 +146,7 @@ public final class ArincAirwayLeg implements ArincModel {
   /**
    * See {@link OutboundMagneticCourse}.
    */
-  private final ReferencedCourse outboundCourse;
+  private final Course outboundCourse;
   /**
    * See {@link RouteHoldDistanceTime}.
    */
@@ -354,20 +354,20 @@ public final class ArincAirwayLeg implements ArincModel {
     return Optional.ofNullable(rho);
   }
 
-  public Optional<ReferencedCourse> outboundCourse() {
+  public Optional<Course> outboundCourse() {
     return Optional.ofNullable(outboundCourse);
   }
 
   public Optional<Double> outboundMagneticCourse() {
     return outboundCourse()
         .filter(course -> CourseReference.MAGNETIC.equals(course.reference()))
-        .map(ReferencedCourse::degrees);
+        .map(Course::degrees);
   }
 
   public Optional<Double> outboundTrueCourse() {
     return outboundCourse()
         .filter(course -> CourseReference.TRUE.equals(course.reference()))
-        .map(ReferencedCourse::degrees);
+        .map(Course::degrees);
   }
 
   public Optional<String> routeHoldDistanceTime() {
@@ -608,7 +608,7 @@ public final class ArincAirwayLeg implements ArincModel {
     private Double theta;
     private Double rnp;
     private Double rho;
-    private ReferencedCourse outboundCourse;
+    private Course outboundCourse;
     private String routeHoldDistanceTime;
     private Duration holdTime;
     private Double routeDistance;
@@ -747,11 +747,11 @@ public final class ArincAirwayLeg implements ArincModel {
     }
 
     public Builder outboundMagneticCourse(Double outboundMagneticCourse) {
-      this.outboundCourse = outboundMagneticCourse == null ? null : ReferencedCourse.magnetic(outboundMagneticCourse);
+      this.outboundCourse = outboundMagneticCourse == null ? null : Course.magnetic(outboundMagneticCourse);
       return this;
     }
 
-    public Builder outboundCourse(ReferencedCourse outboundCourse) {
+    public Builder outboundCourse(Course outboundCourse) {
       this.outboundCourse = outboundCourse;
       return this;
     }

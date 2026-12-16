@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.util.List;
 
 import com.google.common.collect.Range;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.MagneticVariation;
 
 import org.junit.jupiter.api.Test;
@@ -173,7 +174,7 @@ class ProcedureAssemblyStrategyTest {
         () -> assertEquals("JMACK", result.associatedFix().orElseThrow().fixIdentifier()),
         () -> assertEquals("DTW", result.recommendedNavaid().orElseThrow().fixIdentifier()),
         () -> assertEquals("CENTER", result.centerFix().orElseThrow().fixIdentifier()),
-        () -> assertEquals(90.5, result.outboundMagneticCourse().orElseThrow(), 0.01),
+        () -> assertEquals(90.5, result.outboundCourse().flatMap(Course::magneticDegrees).orElseThrow(), 0.01),
         () -> assertEquals(45.0, result.theta().orElseThrow(), 0.01),
         () -> assertEquals(10.0, result.rho().orElseThrow(), 0.01),
         () -> assertEquals(2.0, result.rnp().orElseThrow(), 0.01),
@@ -216,8 +217,8 @@ class ProcedureAssemblyStrategyTest {
     Leg result = STRATEGY.convertLeg(leg, null, null, null);
 
     assertAll(
-        () -> assertEquals(125., result.outboundTrueCourse().orElseThrow()),
-        () -> assertTrue(result.outboundMagneticCourse().isEmpty())
+        () -> assertEquals(125., result.outboundCourse().flatMap(Course::trueDegrees).orElseThrow()),
+        () -> assertTrue(result.outboundCourse().flatMap(Course::magneticDegrees).isEmpty())
     );
   }
 
@@ -282,9 +283,9 @@ class ProcedureAssemblyStrategyTest {
     Fix nav = Fix.builder().fixIdentifier("NAV").latLong(testFix("NAV").latLong()).magneticVariation(MagneticVariation.ofDegrees(10)).build();
     var source = ArincProcedureLeg.builder().sequenceNumber(10).pathAndTermination("CF")
         .courseValue(5.0).courseIsTrue(true).build();
-    assertEquals(5.0, STRATEGY.convertLeg(source, fix, nav, null).outboundTrueCourse().orElseThrow());
-    assertEquals(5.0, STRATEGY.convertLeg(source, fix, null, null).outboundTrueCourse().orElseThrow());
-    assertEquals(5.0, STRATEGY.convertLeg(source, null, null, null).outboundTrueCourse().orElseThrow());
+    assertEquals(5.0, STRATEGY.convertLeg(source, fix, nav, null).outboundCourse().flatMap(Course::trueDegrees).orElseThrow());
+    assertEquals(5.0, STRATEGY.convertLeg(source, fix, null, null).outboundCourse().flatMap(Course::trueDegrees).orElseThrow());
+    assertEquals(5.0, STRATEGY.convertLeg(source, null, null, null).outboundCourse().flatMap(Course::trueDegrees).orElseThrow());
   }
 
 }

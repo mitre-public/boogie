@@ -67,6 +67,9 @@ public final class ConvertingArincRecordMapper implements Function<ArincRecord, 
 
   @Override
   public Optional<?> apply(ArincRecord arincRecord) {
+    if (ArincProcedureDesignVariation.isExtension(arincRecord)) {
+      return ArincProcedureDesignVariation.fromRecord(arincRecord);
+    }
     if (arincProcedureLegs.test(arincRecord)) {
       return arincProcedureLegs.apply(arincRecord);
     }

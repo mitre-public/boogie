@@ -16,7 +16,7 @@ import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.PathTerminator;
-import org.mitre.tdp.boogie.ReferencedCourse;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.conformance.alg.assign.FlyableLeg;
 import org.mitre.tdp.boogie.conformance.alg.assign.Route;
 import org.mitre.tdp.boogie.conformance.alg.assign.score.StandardLegFeatureExtractor;
@@ -34,19 +34,19 @@ class TestCrVrReferencedCourseConformance {
 
   @Test
   void crThetaUsesNavaidVariationIndependentlyOfOutboundCourseReference() {
-    assertDistances(PathTerminator.CR, ReferencedCourse.trueCourse(TRUE_COURSE));
-    assertDistances(PathTerminator.CR, ReferencedCourse.magnetic(MAGNETIC_THETA));
+    assertDistances(PathTerminator.CR, Course.trueCourse(TRUE_COURSE));
+    assertDistances(PathTerminator.CR, Course.magnetic(MAGNETIC_THETA));
   }
 
   @Test
   void vrThetaUsesNavaidVariationIndependentlyOfOutboundCourseReference() {
-    assertDistances(PathTerminator.VR, ReferencedCourse.trueCourse(TRUE_COURSE));
-    assertDistances(PathTerminator.VR, ReferencedCourse.magnetic(MAGNETIC_THETA));
+    assertDistances(PathTerminator.VR, Course.trueCourse(TRUE_COURSE));
+    assertDistances(PathTerminator.VR, Course.magnetic(MAGNETIC_THETA));
   }
 
   @Test
   void standardExtractorDispatchesValidVrWithTrueOutboundCourse() {
-    FlyableLeg flyableLeg = flyableLeg(PathTerminator.VR, ReferencedCourse.trueCourse(TRUE_COURSE));
+    FlyableLeg flyableLeg = flyableLeg(PathTerminator.VR, Course.trueCourse(TRUE_COURSE));
     ConformablePoint point = pointOnTrueRadial();
 
     ViterbiFeatureVector vector = new StandardLegFeatureExtractor()
@@ -60,7 +60,7 @@ class TestCrVrReferencedCourseConformance {
     assertEquals(0., vector.featureValue(VrFeatureExtractor.NEAREST_YOU_GOT), .01);
   }
 
-  private void assertDistances(PathTerminator pathTerminator, ReferencedCourse outboundCourse) {
+  private void assertDistances(PathTerminator pathTerminator, Course outboundCourse) {
     FlyableLeg flyableLeg = flyableLeg(pathTerminator, outboundCourse);
     ConformablePoint point = pointOnTrueRadial();
 
@@ -68,7 +68,7 @@ class TestCrVrReferencedCourseConformance {
     assertEquals(0., LegDistance.nearestToRadial(point, flyableLeg), .01);
   }
 
-  private FlyableLeg flyableLeg(PathTerminator pathTerminator, ReferencedCourse outboundCourse) {
+  private FlyableLeg flyableLeg(PathTerminator pathTerminator, Course outboundCourse) {
     Leg leg = Leg.builder(pathTerminator, 1)
         .recommendedNavaid(NAVAID)
         .theta(MAGNETIC_THETA)

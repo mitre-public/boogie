@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.mitre.tdp.boogie.Fix;
@@ -58,7 +59,7 @@ class TestProcedureAssemblerFixRegions {
         .fileRecordNumber(1)
         .build();
 
-    Leg assembled = converter.forProcedure(source).apply(source);
+    Leg assembled = converter.forProcedure(source, leg -> Optional.empty()).apply(source);
 
     assertAll(
         () -> assertEquals(2.75, assembled.arcRadius().orElseThrow()),

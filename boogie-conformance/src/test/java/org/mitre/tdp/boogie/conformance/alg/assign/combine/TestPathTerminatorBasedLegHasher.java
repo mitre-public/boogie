@@ -12,6 +12,7 @@ import javax.annotation.Nonnull;
 
 import org.junit.jupiter.api.Test;
 import org.mitre.caasd.commons.LatLong;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.PathTerminator;
@@ -43,11 +44,11 @@ class TestPathTerminatorBasedLegHasher {
   void testHashIncludesCourseReference() {
     PathTerminatorBasedLegHasher hasher = PathTerminatorBasedLegHasher.newInstance();
     Leg magnetic = Leg.builder(PathTerminator.CA, 0)
-        .outboundMagneticCourse(125.)
+        .outboundCourse(Course.magnetic(125.))
         .altitudeConstraint(Range.atLeast(1000.))
         .build();
     Leg truth = Leg.builder(PathTerminator.CA, 0)
-        .outboundTrueCourse(125.)
+        .outboundCourse(Course.trueCourse(125.))
         .altitudeConstraint(Range.atLeast(1000.))
         .build();
 

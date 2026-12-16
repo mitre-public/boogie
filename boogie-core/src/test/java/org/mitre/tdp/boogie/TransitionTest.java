@@ -48,7 +48,7 @@ class TransitionTest {
             .holdTime(Duration.ofSeconds(10))
             .isFlyOverFix(true)
             .isPublishedHoldingFix(true)
-            .outboundMagneticCourse(10.)
+            .outboundCourse(Course.magnetic(10.))
             .routeDistance(10.)
             .theta(10.)
             .routeDistance(10.)

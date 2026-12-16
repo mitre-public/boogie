@@ -30,6 +30,7 @@ public final class ConvertingArincRecordConsumer implements Consumer<ArincRecord
   private final RecordAccumulator<ArincWaypoint> arincWaypoints;
   private final RecordAccumulator<ArincAirwayLeg> arincAirwayLegs;
   private final RecordAccumulator<ArincProcedureLeg> arincProcedureLegs;
+  private final RecordAccumulator<ArincProcedureDesignVariation> arincProcedureDesignVariations;
   private final RecordAccumulator<ArincGnssLandingSystem> gnssLandingSystems;
   private final RecordAccumulator<ArincHoldingPattern> arincHoldingPatterns;
   private final RecordAccumulator<ArincFirUirLeg> arincFirUirLeg;
@@ -54,6 +55,7 @@ public final class ConvertingArincRecordConsumer implements Consumer<ArincRecord
     this.arincWaypoints = RecordAccumulator.deduplicating(builder.waypointConverter);
     this.arincAirwayLegs = RecordAccumulator.deduplicating(builder.airwayConverter);
     this.arincProcedureLegs = RecordAccumulator.appendOnly(builder.procedureConverter);
+    this.arincProcedureDesignVariations = RecordAccumulator.deduplicating(ArincProcedureDesignVariation::fromRecord);
     this.gnssLandingSystems = RecordAccumulator.deduplicating(builder.gnssLandingSystemConverter);
     this.arincHoldingPatterns = RecordAccumulator.deduplicating(builder.holdingPatternConverter);
     this.arincFirUirLeg = RecordAccumulator.deduplicating(builder.firUirConverter);
@@ -76,6 +78,7 @@ public final class ConvertingArincRecordConsumer implements Consumer<ArincRecord
         this.arincWaypoints,
         this.arincAirwayLegs,
         this.arincProcedureLegs,
+        this.arincProcedureDesignVariations,
         this.gnssLandingSystems,
         this.arincHoldingPatterns,
         this.arincFirUirLeg,
@@ -123,7 +126,8 @@ public final class ConvertingArincRecordConsumer implements Consumer<ArincRecord
         arincHeaderOnes.first(),
         arincHeliports.snapshot(),
         arincMsas.snapshot(),
-        arincTaas.snapshot()
+        arincTaas.snapshot(),
+        arincProcedureDesignVariations.snapshot()
     );
   }
 

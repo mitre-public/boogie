@@ -11,7 +11,7 @@ import org.mitre.caasd.commons.LatLong;
 import org.mitre.tdp.boogie.CourseReference;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.MagneticVariation;
-import org.mitre.tdp.boogie.ReferencedCourse;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.dafif.model.DafifAirTrafficSegment;
 
 class AirwayAssemblyStrategyTest {
@@ -33,7 +33,7 @@ class AirwayAssemblyStrategyTest {
         .magneticVariation(MagneticVariation.ofDegrees(25.0)).build();
     var leg = AirwayAssemblyStrategy.standard().convertLeg(segment().atsRouteOutboundMagneticCourse(course).build(), fix, destination);
     assertAll(
-        () -> assertEquals(ReferencedCourse.of(expected, reference), leg.outboundCourse().orElseThrow()),
+        () -> assertEquals(Course.of(expected, reference), leg.outboundCourse().orElseThrow()),
         () -> assertEquals(destination, leg.associatedFix().orElseThrow())
     );
   }
@@ -44,7 +44,7 @@ class AirwayAssemblyStrategyTest {
     var gridSegment = segment().atsRouteOutboundMagneticCourse("329.G").build();
     var strategy = AirwayAssemblyStrategy.standard();
     assertAll(
-        () -> assertEquals(329.0, strategy.convertLeg(trueSegment, null).outboundTrueCourse().orElseThrow()),
+        () -> assertEquals(329.0, strategy.convertLeg(trueSegment, null).outboundCourse().flatMap(Course::trueDegrees).orElseThrow()),
         () -> assertTrue(strategy.convertLeg(gridSegment, null).outboundCourse().isEmpty()),
         () -> assertEquals("329.T", trueSegment.atsRouteOutboundMagneticCourse().orElseThrow()),
         () -> assertEquals("329.G", gridSegment.atsRouteOutboundMagneticCourse().orElseThrow()),

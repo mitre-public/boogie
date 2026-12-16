@@ -13,7 +13,7 @@ import org.mitre.tdp.boogie.PathTerminator;
 import org.mitre.tdp.boogie.Procedure;
 import org.mitre.tdp.boogie.ProcedureType;
 import org.mitre.tdp.boogie.RequiredNavigationEquipage;
-import org.mitre.tdp.boogie.ReferencedCourse;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.Transition;
 import org.mitre.tdp.boogie.TransitionType;
 import org.mitre.tdp.boogie.TurnDirection;
@@ -112,7 +112,7 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
           .recommendedNavaid(recommendedNavaid)
           .centerFix(centerFix)
           .outboundCourse(leg.courseValue()
-              .map(value -> ReferencedCourse.of(value, reference))
+              .map(value -> Course.of(value, reference))
               .orElse(null))
           .theta(leg.theta().orElse(null))
           .rho(leg.rho().orElse(null))

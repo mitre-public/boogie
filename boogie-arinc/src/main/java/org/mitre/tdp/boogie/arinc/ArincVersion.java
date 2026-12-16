@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.mitre.tdp.boogie.arinc.v18.AirportPrimaryExtensionSpec;
+import org.mitre.tdp.boogie.arinc.v20.ProcedurePrimaryExtensionSpec;
 import org.mitre.tdp.boogie.arinc.v18.AirportSpec;
 import org.mitre.tdp.boogie.arinc.v18.AirwayLegSpec;
 import org.mitre.tdp.boogie.arinc.v18.ControlledAirspaceLegSpec;
@@ -155,6 +156,7 @@ public enum ArincVersion {
       new VhfNavaidSpec(),
       new WaypointSpec(),
       new org.mitre.tdp.boogie.arinc.v20.ProcedureLegSpec(),
+      new ProcedurePrimaryExtensionSpec(),
       new GnssLandingSystemSpec(),
       new org.mitre.tdp.boogie.arinc.v20.HoldingPatternSpec(),
       new ControlledAirspaceLegSpec(),
@@ -178,6 +180,7 @@ public enum ArincVersion {
       new VhfNavaidSpec(),
       new WaypointSpec(),
       new org.mitre.tdp.boogie.arinc.v20.ProcedureLegSpec(),
+      new ProcedurePrimaryExtensionSpec(),
       new GnssLandingSystemSpec(),
       new org.mitre.tdp.boogie.arinc.v20.HoldingPatternSpec(),
       new HeliportSpec()
@@ -198,6 +201,7 @@ public enum ArincVersion {
       new VhfNavaidSpec(),
       new WaypointSpec(),
       new org.mitre.tdp.boogie.arinc.v21.ProcedureLegSpec(),
+      new ProcedurePrimaryExtensionSpec(),
       new org.mitre.tdp.boogie.arinc.v21.GnssLandingSystemSpec(),
       new org.mitre.tdp.boogie.arinc.v20.HoldingPatternSpec(),
       new ControlledAirspaceLegSpec(),
@@ -222,6 +226,7 @@ public enum ArincVersion {
       new VhfNavaidSpec(),
       new WaypointSpec(),
       new org.mitre.tdp.boogie.arinc.v21.ProcedureLegSpec(),
+      new ProcedurePrimaryExtensionSpec(),
       new org.mitre.tdp.boogie.arinc.v21.GnssLandingSystemSpec(),
       new org.mitre.tdp.boogie.arinc.v20.HoldingPatternSpec(),
       new HelipadSpec(),
@@ -243,6 +248,7 @@ public enum ArincVersion {
       new VhfNavaidSpec(),
       new WaypointSpec(),
       new org.mitre.tdp.boogie.arinc.v22.ProcedureLegSpec(),
+      new ProcedurePrimaryExtensionSpec(),
       new org.mitre.tdp.boogie.arinc.v21.GnssLandingSystemSpec(),
       new org.mitre.tdp.boogie.arinc.v20.HoldingPatternSpec(),
       new ControlledAirspaceLegSpec(),
@@ -267,6 +273,7 @@ public enum ArincVersion {
       new VhfNavaidSpec(),
       new WaypointSpec(),
       new org.mitre.tdp.boogie.arinc.v22.ProcedureLegSpec(),
+      new ProcedurePrimaryExtensionSpec(),
       new org.mitre.tdp.boogie.arinc.v21.GnssLandingSystemSpec(),
       new org.mitre.tdp.boogie.arinc.v20.HoldingPatternSpec(),
       new HelipadSpec(),

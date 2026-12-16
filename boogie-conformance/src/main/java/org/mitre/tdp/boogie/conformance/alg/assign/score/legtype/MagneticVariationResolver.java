@@ -33,8 +33,8 @@ public final class MagneticVariationResolver {
   /**
    * Resolves the current leg's published outbound course to true degrees.
    *
-   * <p>The magnetic-variation lookup is lazy, so a true-referenced course does not require a recommended navaid, associated
-   * fix, or modeled variation.
+   * <p>A published or previously resolved true course is used directly. Variation lookup is deferred until a magnetic course
+   * needs a fallback.
    */
   public Optional<Double> outboundTrueCourse(ConformablePoint point, FlyableLeg flyableLeg) {
     return flyableLeg.current().outboundCourse()

@@ -4,7 +4,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 import org.mitre.tdp.boogie.CourseReference;
-import org.mitre.tdp.boogie.ReferencedCourse;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.arinc.v18.field.CustomerAreaCode;
 import org.mitre.tdp.boogie.arinc.v18.field.RecordType;
 import org.mitre.tdp.boogie.arinc.v18.field.RunwayLength;
@@ -34,7 +34,7 @@ public final class ArincRunway implements ArincModel {
    * See {@link RunwayLength}
    */
   private final Integer runwayLength;
-  private final ReferencedCourse runwayBearing;
+  private final Course runwayBearing;
   private final double latitude;
   private final double longitude;
   private final Double runwayGradient;
@@ -134,7 +134,7 @@ public final class ArincRunway implements ArincModel {
   /**
    * The published runway bearing together with its magnetic or true north reference.
    */
-  public Optional<ReferencedCourse> runwayBearing() {
+  public Optional<Course> runwayBearing() {
     return Optional.ofNullable(runwayBearing);
   }
 
@@ -146,7 +146,7 @@ public final class ArincRunway implements ArincModel {
   public Optional<Double> runwayMagneticBearing() {
     return runwayBearing()
         .filter(bearing -> CourseReference.MAGNETIC.equals(bearing.reference()))
-        .map(ReferencedCourse::degrees);
+        .map(Course::degrees);
   }
 
   /**
@@ -155,7 +155,7 @@ public final class ArincRunway implements ArincModel {
   public Optional<Double> runwayTrueBearing() {
     return runwayBearing()
         .filter(bearing -> CourseReference.TRUE.equals(bearing.reference()))
-        .map(ReferencedCourse::degrees);
+        .map(Course::degrees);
   }
 
   public double latitude() {
@@ -343,7 +343,7 @@ public final class ArincRunway implements ArincModel {
     private String runwayIdentifier;
     private String continuationRecordNumber;
     private Integer runwayLength;
-    private ReferencedCourse runwayBearing;
+    private Course runwayBearing;
     private Double latitude;
     private Double longitude;
     private Double runwayGradient;
@@ -407,7 +407,7 @@ public final class ArincRunway implements ArincModel {
       return this;
     }
 
-    public Builder runwayBearing(ReferencedCourse runwayBearing) {
+    public Builder runwayBearing(Course runwayBearing) {
       this.runwayBearing = runwayBearing;
       return this;
     }
@@ -415,11 +415,11 @@ public final class ArincRunway implements ArincModel {
     /**
      * Sets a runway bearing referenced to magnetic north.
      *
-     * <p>This method is retained for source compatibility. New parsing code should use {@link #runwayBearing(ReferencedCourse)}
+     * <p>This method is retained for source compatibility. New parsing code should use {@link #runwayBearing(Course)}
      * so a true-north reference is not lost.
      */
     public Builder runwayMagneticBearing(Double runwayMagneticBearing) {
-      this.runwayBearing = Optional.ofNullable(runwayMagneticBearing).map(ReferencedCourse::magnetic).orElse(null);
+      this.runwayBearing = Optional.ofNullable(runwayMagneticBearing).map(Course::magnetic).orElse(null);
       return this;
     }
 

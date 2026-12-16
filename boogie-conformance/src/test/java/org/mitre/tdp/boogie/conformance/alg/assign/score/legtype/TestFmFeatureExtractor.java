@@ -28,7 +28,7 @@ public class TestFmFeatureExtractor {
   static Leg fmLeg = Leg.builder(PathTerminator.FM, 30)
       .associatedFix(sehag)
       .recommendedNavaid(con)
-      .outboundMagneticCourse(93.0)
+      .outboundCourse(Course.magnetic(93.0))
       .theta(156.3)
       .rho(57.0)
       .build();

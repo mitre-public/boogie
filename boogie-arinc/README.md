@@ -374,8 +374,14 @@ An airport or heliport marked `T` supplies the true reference for its unsuffixed
 An explicit trailing `T` is preserved even when the parent is magnetic, mixed, or unavailable.
 Procedure assembly applies this context to copies of the input leg records, leaving the source data intact.
 
+For V20 through V22, the text parser also reads procedure design variation from SID, STAR, and approach primary
+extensions. The assembler uses a matching leg-level value or a consistent procedure-level value to supply both true
+and magnetic courses. `T0000` identifies a true-north procedure or leg. An AF boundary radial uses the recommended
+navaid's variation when available. The one-shot parser supplies the extensions automatically. When assembling parsed
+records directly, pass `ConvertedArincRecords.arincProcedureDesignVariations()` to the assembler factory.
+
 Custom record builders can use `ArincCourses.parse(record, fieldName)` to read a supported course field
-as an `Optional<ReferencedCourse>`. During assembly, `ArincCourses.withDefaultReference(course, reference)`
+as an `Optional<Course>`. During assembly, `ArincCourses.withDefaultReference(course, reference)`
 applies the parent reference to an unsuffixed course while preserving an explicit `T`. This assigns
 the published reference without changing the numeric degrees.
 

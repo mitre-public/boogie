@@ -6,6 +6,8 @@ import java.util.Set;
 import javax.annotation.Nullable;
 
 import org.mitre.tdp.boogie.CategoryOrType;
+import org.mitre.tdp.boogie.Course;
+import org.mitre.tdp.boogie.CourseReference;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.Msa;
@@ -99,13 +101,21 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
       Range<Double> altitudeConstraint = leg.altitudeDescription()
           .map(s -> AltitudeLimitToRange.INSTANCE.apply(s, leg.minAltitude1().orElse(null), leg.minAltitude2().orElse(null))).orElse(Range.all());
 
+      Course outboundCourse = leg.outboundCourse().orElse(null);
+      // An AF boundary course is a radial of the recommended navaid.
+      if (outboundCourse != null && outboundCourse.reference() == CourseReference.MAGNETIC
+          && outboundCourse.magneticVariation().isPresent()
+          && leg.pathTerm() == PathTerminator.AF && recommendedNavaid != null) {
+        outboundCourse = recommendedNavaid.magneticVariation().map(outboundCourse::withMagneticVariation).orElse(outboundCourse);
+      }
+
       return Leg.builder(leg.pathTerm(), leg.sequenceNumber())
           .associatedFix(associatedFix)
           .recommendedNavaid(recommendedNavaid)
           .centerFix(centerFix)
           .speedConstraint(speedConstraint)
           .altitudeConstraint(altitudeConstraint)
-          .outboundCourse(leg.outboundCourse().orElse(null))
+          .outboundCourse(outboundCourse)
           .theta(leg.theta().orElse(null))
           .rho(leg.rho().orElse(null))
           .rnp(leg.rnp().orElse(null))

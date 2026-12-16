@@ -21,10 +21,16 @@ import org.mitre.tdp.boogie.Airport;
 import org.mitre.tdp.boogie.Airway;
 import org.mitre.tdp.boogie.CONNR5;
 import org.mitre.tdp.boogie.CategoryOrType;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
+import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.PathTerminator;
 import org.mitre.tdp.boogie.Procedure;
+import org.mitre.tdp.boogie.ProcedureType;
+import org.mitre.tdp.boogie.RequiredNavigationEquipage;
+import org.mitre.tdp.boogie.Transition;
+import org.mitre.tdp.boogie.TransitionType;
 import org.mitre.tdp.boogie.alg.chooser.graph.Expanders;
 import org.mitre.tdp.boogie.alg.facade.ExpandedRoute;
 import org.mitre.tdp.boogie.alg.facade.ExpandedRouteLeg;
@@ -37,6 +43,29 @@ import org.mitre.tdp.boogie.alg.resolve.ElementType;
  * level class.
  */
 class TestGraphicalRouteExpander {
+
+  @Test
+  void expandsProcedureLegsWithTheirResolvedCourses() {
+    Fix first = fix("WAYONE", 39.85, -104.55);
+    Fix last = fix("WAYTWO", 39.85, -104.45);
+    Course course = Course.magnetic(81.0).withMagneticVariation(MagneticVariation.ofDegrees(9.0));
+    var transition = Transition.builder().transitionIdentifier("ALL").transitionType(TransitionType.COMMON)
+        .legs(List.of(Leg.cfBuilder(first, 10, course).build(), Leg.tfBuilder(last, 20).build())).build();
+    var sid = Procedure.builder().procedureIdentifier("DESGN1").airportIdentifier("KDEN")
+        .procedureType(ProcedureType.SID).requiredNavigationEquipage(RequiredNavigationEquipage.CONV)
+        .transitions(List.of(transition)).build();
+    var expander = newExpander(List.of(first, last), List.of(), List.of(KDEN()), List.of(sid));
+
+    var expanded = expander.expand("KDEN.DESGN1.WAYTWO", RouteDetails.builder().build()).orElseThrow();
+
+    assertEquals(List.of("KDEN", "WAYONE", "WAYTWO"), expanded.legs().stream()
+        .map(leg -> leg.associatedFix().orElseThrow().fixIdentifier()).toList());
+    Course expandedCourse = expanded.legs().get(1).outboundCourse().orElseThrow();
+    assertAll(
+        () -> assertEquals(81.0, expandedCourse.magneticDegrees().orElseThrow()),
+        () -> assertEquals(90.0, expandedCourse.trueDegrees().orElseThrow())
+    );
+  }
 
   @Test
   void sameIdentDeparture() {

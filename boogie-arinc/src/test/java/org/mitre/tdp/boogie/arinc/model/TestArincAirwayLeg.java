@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
-import org.mitre.tdp.boogie.ReferencedCourse;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.arinc.ArincRecordParser;
 import org.mitre.tdp.boogie.arinc.v18.AirwayLegConverter;
 import org.mitre.tdp.boogie.arinc.v18.AirwayLegSpec;
@@ -64,7 +64,7 @@ class TestArincAirwayLeg {
         () -> assertFalse(airway.rnp().isPresent()),
         () -> assertFalse(airway.theta().isPresent()),
         () -> assertFalse(airway.rho().isPresent()),
-        () -> assertEquals(ReferencedCourse.magnetic(59.4), airway.outboundCourse().orElseThrow()),
+        () -> assertEquals(Course.magnetic(59.4), airway.outboundCourse().orElseThrow()),
         () -> assertEquals(59.4d, airway.outboundMagneticCourse().orElseThrow(AssertionError::new)),
         () -> assertTrue(airway.outboundTrueCourse().isEmpty()),
         () -> assertEquals("2285", airway.routeHoldDistanceTime().orElseThrow(AssertionError::new)),
@@ -86,7 +86,7 @@ class TestArincAirwayLeg {
     ArincAirwayLeg rebuilt = airway.toBuilder().build();
 
     assertAll(
-        () -> assertEquals(ReferencedCourse.trueCourse(59.0), airway.outboundCourse().orElseThrow()),
+        () -> assertEquals(Course.trueCourse(59.0), airway.outboundCourse().orElseThrow()),
         () -> assertTrue(airway.outboundMagneticCourse().isEmpty()),
         () -> assertEquals(59.0, airway.outboundTrueCourse().orElseThrow()),
         () -> assertEquals(airway, rebuilt)

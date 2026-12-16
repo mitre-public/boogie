@@ -28,7 +28,8 @@ public record ConvertedArincRecords(
     Optional<ArincHeaderOne> arincHeaderOne,
     List<ArincHeliport> arincHeliports,
     List<ArincMsa> arincMsas,
-    List<ArincTaa> arincTaas
+    List<ArincTaa> arincTaas,
+    List<ArincProcedureDesignVariation> arincProcedureDesignVariations
 ) {
 
   public ConvertedArincRecords {
@@ -51,5 +52,6 @@ public record ConvertedArincRecords(
     arincHeliports = List.copyOf(arincHeliports);
     arincMsas = List.copyOf(arincMsas);
     arincTaas = List.copyOf(arincTaas);
+    arincProcedureDesignVariations = List.copyOf(arincProcedureDesignVariations);
   }
 }
