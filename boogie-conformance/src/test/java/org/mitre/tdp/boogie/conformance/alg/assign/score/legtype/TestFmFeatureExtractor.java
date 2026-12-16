@@ -11,6 +11,7 @@ import java.util.function.UnaryOperator;
 
 import org.junit.jupiter.api.Test;
 import org.mitre.caasd.commons.LatLong;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.*;
 import org.mitre.tdp.boogie.conformance.alg.assign.FlyableLeg;
 import org.mitre.tdp.boogie.viterbi.ViterbiFeatureVector;
@@ -29,7 +30,7 @@ public class TestFmFeatureExtractor {
       .associatedFix(sehag)
       .recommendedNavaid(con)
       .outboundCourse(Course.magnetic(93.0))
-      .theta(156.3)
+      .theta(Course.magnetic(156.3))
       .rho(57.0)
       .build();
   static FlyableLeg flyableLeg = new FlyableLeg(null, fmLeg, null);

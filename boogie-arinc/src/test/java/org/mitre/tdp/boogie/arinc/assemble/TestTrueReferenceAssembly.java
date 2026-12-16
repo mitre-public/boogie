@@ -128,7 +128,7 @@ class TestTrueReferenceAssembly {
         () -> assertEquals(expected, result.outboundCourse().orElseThrow().reference()),
         () -> assertEquals(350.0, result.outboundCourse().orElseThrow().degrees()),
         () -> assertEquals(original, source.outboundCourse().orElseThrow()),
-        () -> assertEquals(source.theta(), result.theta(), "Theta retains the recommended navaid's reference")
+        () -> assertEquals(source.theta(), result.theta().flatMap(Course::magneticDegrees), "Theta retains the recommended navaid's reference")
     );
   }
 

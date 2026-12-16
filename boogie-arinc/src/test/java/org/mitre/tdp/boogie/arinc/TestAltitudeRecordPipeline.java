@@ -9,6 +9,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.Msa;
 import org.mitre.tdp.boogie.Procedure;
 import org.mitre.tdp.boogie.Taa;
@@ -52,6 +53,8 @@ class TestAltitudeRecordPipeline {
     assertEquals(List.of(msa), procedure.msas());
     assertEquals("RW13R", msa.centerFixIdentifier());
     assertTrue(msa.trueBearings());
+    assertEquals(Course.trueCourse(180), msa.sectors().get(0).sectorBearingBegin());
+    assertEquals(Course.trueCourse(180), msa.sectors().get(0).sectorBearingEnd());
     assertEquals(3000, msa.sectors().get(0).sectorAltitude());
     assertEquals(25, msa.sectors().get(0).sectorRadius());
     assertEquals("V13R", procedure.procedureIdentifier());
@@ -82,6 +85,8 @@ class TestAltitudeRecordPipeline {
     assertEquals("C", taa.taaSectorIdentifier());
     assertEquals(mapped.sectorBearingWaypointIdentifier(), taa.sectorBearingWaypointIdentifier());
     assertFalse(taa.trueBearings());
+    assertEquals(Course.magnetic(mapped.sectors().get(0).sectorBearingBegin()), taa.sectors().get(0).sectorBearingBegin());
+    assertEquals(Course.magnetic(mapped.sectors().get(0).sectorBearingEnd()), taa.sectors().get(0).sectorBearingEnd());
     assertEquals(3200, taa.sectors().get(0).sectorAltitude());
     assertFalse(taa.sectors().get(0).procedureTurn());
   }

@@ -64,12 +64,14 @@ class TestMagneticVariationResolver {
     Leg leg = Leg.builder(PathTerminator.AF, 0)
         .recommendedNavaid(navaid())
         .outboundCourse(Course.trueCourse(125.))
-        .theta(100.)
+        .theta(Course.magnetic(100.))
         .build();
     FlyableLeg flyableLeg = new FlyableLeg(null, leg, null, Route.newRoute(Collections.emptyList(), new Object()));
 
     assertEquals(125., RESOLVER.outboundTrueCourse(point(), flyableLeg).orElseThrow());
-    assertEquals(110., RESOLVER.thetaTrueCourse(point(), flyableLeg).orElseThrow());
+    assertEquals(100., leg.theta().flatMap(Course::magneticDegrees).orElseThrow());
+    assertEquals(110., leg.theta().flatMap(Course::trueDegrees).orElseThrow());
+    assertEquals(110., RESOLVER.thetaTrueCourse(null, flyableLeg).orElseThrow());
   }
 
   private ConformablePoint point() {

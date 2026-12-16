@@ -7,9 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import java.util.Collection;
 
 import org.junit.jupiter.api.Test;
-import org.mitre.caasd.commons.Course;
 import org.mitre.caasd.commons.Distance;
 import org.mitre.caasd.commons.LatLong;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.PathTerminator;
@@ -61,7 +61,7 @@ class FrdGrapherTest {
 
     return Fix.fixRadialDistance(
         fix,
-        Course.ofDegrees(0.),
+        Course.magnetic(0.),
         Distance.ofNauticalMiles(1.)
     );
   }

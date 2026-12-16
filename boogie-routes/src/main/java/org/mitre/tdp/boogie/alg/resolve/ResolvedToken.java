@@ -5,8 +5,8 @@ import static java.util.Objects.requireNonNull;
 import java.util.List;
 import java.util.function.Predicate;
 
-import org.mitre.caasd.commons.Course;
 import org.mitre.caasd.commons.Distance;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.caasd.commons.LatLong;
 import org.mitre.tdp.boogie.Airport;
 import org.mitre.tdp.boogie.Airway;

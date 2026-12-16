@@ -81,9 +81,17 @@ public interface AirwayAssemblyStrategy<A, F, L> {
 
     @Override
     public Leg convertLeg(DafifAirTrafficSegment segment, @Nullable Fix associatedFix) {
+      return convertLeg(segment, null, associatedFix);
+    }
+
+    @Override
+    public Leg convertLeg(DafifAirTrafficSegment segment, @Nullable Fix fromFix, @Nullable Fix associatedFix) {
       return Leg.builder(PathTerminator.TF, segment.atsRouteSequenceNumber())
           .associatedFix(associatedFix)
-          .outboundCourse(segment.atsRouteOutboundMagneticCourse().flatMap(DafifCourses::parse).orElse(null))
+          .inboundCourse(segment.atsRouteInboundMagneticCourse().flatMap(DafifCourses::parse)
+              .map(course -> course.withMagneticVariationFrom(associatedFix)).orElse(null))
+          .outboundCourse(segment.atsRouteOutboundMagneticCourse().flatMap(DafifCourses::parse)
+              .map(course -> course.withMagneticVariationFrom(fromFix)).orElse(null))
           .routeDistance(segment.atsRouteDistance().orElse(null))
           .rnp(segment.requiredNavPerformance().map(DafifRnp::nauticalMiles).map(Number::doubleValue).orElse(null))
           .build();

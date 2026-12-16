@@ -236,7 +236,7 @@ class TestRfFeatureExtractor {
     when(leg.pathTerminator()).thenReturn(PathTerminator.RF);
     when(leg.centerFix()).thenReturn((Optional) Optional.of(centerFix));
     when(leg.rnp()).thenReturn(Optional.of(0.5));
-    when(leg.theta()).thenReturn(Optional.of(6.5));
+    when(leg.theta()).thenReturn(Optional.of(Course.magnetic(6.5)));
     when(leg.routeDistance()).thenReturn(Optional.of(2.2));
     when(leg.outboundCourse()).thenReturn(Optional.of(Course.magnetic(326.6)));
     when(leg.turnDirection()).thenReturn(Optional.of(TurnDirection.left()));

@@ -50,7 +50,7 @@ class TransitionTest {
             .isPublishedHoldingFix(true)
             .outboundCourse(Course.magnetic(10.))
             .routeDistance(10.)
-            .theta(10.)
+            .theta(Course.magnetic(10.))
             .routeDistance(10.)
             .build())
         .build();

@@ -14,6 +14,7 @@ import org.mitre.caasd.commons.LatLong;
 import org.mitre.tdp.boogie.Airport;
 import org.mitre.tdp.boogie.Helipad;
 import org.mitre.tdp.boogie.Course;
+import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.Runway;
 import org.mitre.tdp.boogie.arinc.ArincRecordParser;
 import org.mitre.tdp.boogie.arinc.model.ArincAirport;
@@ -43,18 +44,23 @@ class TestAirportAssemblyStrategy {
 
     assertAll(
         () -> assertEquals(Course.trueCourse(151.0), runway.runwayBearing().orElseThrow()),
-        () -> assertEquals(151.0, result.course().orElseThrow().inDegrees(), 0.0001)
+        () -> assertEquals(Course.trueCourse(151.0).withMagneticVariation(MagneticVariation.ZERO), result.course().orElseThrow())
     );
   }
 
   @Test
-  void trueBearingDoesNotUseAirportMagneticVariation() {
+  void trueBearingUsesAirportVariationToSupplyMagneticDegrees() {
     ArincAirport airport = airport(12.0);
     ArincRunway runway = runway("RW15", LatLong.of(69.5514, -93.5846), Course.trueCourse(151.0));
 
     Runway result = STRATEGY.convertRunway(airport, runway, null, null, null);
 
-    assertEquals(151.0, result.course().orElseThrow().inDegrees(), 0.0001);
+    Course bearing = result.course().orElseThrow();
+    assertAll(
+        () -> assertEquals(CourseReference.TRUE, bearing.reference()),
+        () -> assertEquals(151.0, bearing.trueDegrees().orElseThrow(), 0.0001),
+        () -> assertEquals(139.0, bearing.magneticDegrees().orElseThrow(), 0.0001)
+    );
   }
 
   @Test
@@ -62,7 +68,7 @@ class TestAirportAssemblyStrategy {
     ArincAirport airport = new ArincAirport.Builder().airportIdentifier("TEST")
         .latitude(69.55).longitude(-93.58).fileRecordNumber(1).lastUpdateCycle("UNKNOWN").build();
     ArincRunway runway = runway("RW15", LatLong.of(69.5514, -93.5846), Course.trueCourse(151.0));
-    assertEquals(151.0, STRATEGY.convertRunway(airport, runway, null, null, null).course().orElseThrow().inDegrees(), 0.0001);
+    assertEquals(Course.trueCourse(151.0), STRATEGY.convertRunway(airport, runway, null, null, null).course().orElseThrow());
   }
 
   @Test
@@ -72,7 +78,12 @@ class TestAirportAssemblyStrategy {
 
     Runway result = STRATEGY.convertRunway(airport, runway, null, null, null);
 
-    assertEquals(163.0, result.course().orElseThrow().inDegrees(), 0.0001);
+    Course bearing = result.course().orElseThrow();
+    assertAll(
+        () -> assertEquals(CourseReference.MAGNETIC, bearing.reference()),
+        () -> assertEquals(151.0, bearing.magneticDegrees().orElseThrow(), 0.0001),
+        () -> assertEquals(163.0, bearing.trueDegrees().orElseThrow(), 0.0001)
+    );
   }
 
   @ParameterizedTest
@@ -85,7 +96,7 @@ class TestAirportAssemblyStrategy {
     Runway result = STRATEGY.convertRunway(airport, runway, null, null, null);
     Airport assembled = STRATEGY.convertAirport(airport, List.of(result), List.of());
     assertAll(
-        () -> assertEquals(expectedBearing, result.course().orElseThrow().inDegrees(), 0.0001),
+        () -> assertEquals(expectedBearing, result.course().flatMap(Course::trueDegrees).orElseThrow(), 0.0001),
         () -> assertEquals(Optional.ofNullable(reference), assembled.courseReference())
     );
   }
@@ -97,11 +108,16 @@ class TestAirportAssemblyStrategy {
     LatLong reciprocalPosition = LatLong.of(42.2130, -83.3400);
     ArincRunway origin = runway("RW09L", originPosition, null);
     ArincRunway reciprocal = runway("RW27R", reciprocalPosition, null);
-    org.mitre.caasd.commons.Course expected = originPosition.courseTo(reciprocalPosition);
+    double expected = originPosition.courseTo(reciprocalPosition).inDegrees();
 
     Runway result = STRATEGY.convertRunway(airport, origin, reciprocal, null, null);
 
-    assertEquals(expected.inDegrees(), result.course().orElseThrow().inDegrees(), 0.0001);
+    Course bearing = result.course().orElseThrow();
+    assertAll(
+        () -> assertEquals(CourseReference.TRUE, bearing.reference()),
+        () -> assertEquals(expected, bearing.trueDegrees().orElseThrow(), 0.0001),
+        () -> assertEquals(expected - 12.0, bearing.magneticDegrees().orElseThrow(), 0.0001)
+    );
   }
 
   private static ArincAirport airport(double magneticVariation) {

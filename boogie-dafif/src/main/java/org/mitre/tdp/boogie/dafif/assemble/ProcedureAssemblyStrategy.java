@@ -6,6 +6,7 @@ import java.util.Set;
 import javax.annotation.Nullable;
 
 import org.mitre.tdp.boogie.CategoryOrType;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.MagneticVariation;
@@ -157,14 +158,17 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
       TurnDirection turnDirection = leg.terminalSegmentTurnDirection().map(TurnDirector.INSTANCE).orElse(TurnDirection.either());
 
       Boolean isFlyOverFix = leg.terminalWaypointDescriptionCode2().map(FlyOverIndicator.INSTANCE).orElse(false);
+      Optional<Course> outboundCourse = leg.terminalMagneticCourse().flatMap(DafifCourses::parse)
+          .map(course -> fallbackVariation == null ? course : course.withMagneticVariation(fallbackVariation))
+          .map(course -> pathTerminator == PathTerminator.AF ? course.withMagneticVariationFrom(recommendedNavaid) : course);
       return Leg.builder(pathTerminator, leg.terminalSequenceNumber())
           .associatedFix(associatedFix)
           .recommendedNavaid(recommendedNavaid)
           .centerFix(centerFix)
           .speedConstraint(speedConstraint)
           .altitudeConstraint(altitudeConstraint)
-          .outboundCourse(leg.terminalMagneticCourse().flatMap(DafifCourses::parse).orElse(null))
-          .theta(leg.nav1Bearing().orElse(null))
+          .outboundCourse(outboundCourse.orElse(null))
+          .theta(leg.nav1Bearing().map(Course::magnetic).orElse(null))
           .rho(leg.nav1Distance().orElse(null))
           .rnp(leg.requiredNavPerformance().orElse(null))
           .verticalAngle(leg.verticalNavigationVnav().map(angle -> -angle).orElse(null))

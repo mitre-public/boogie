@@ -2,6 +2,7 @@ package org.mitre.tdp.boogie;
 
 import static com.google.common.base.Preconditions.checkArgument;
 import static java.util.Objects.requireNonNull;
+import static java.util.Optional.ofNullable;
 
 import java.time.Duration;
 import java.util.Objects;
@@ -147,6 +148,11 @@ public interface Leg {
    */
   int sequenceNumber();
 
+  /** The published inbound course to the associated fix, when the source supplies one separately. */
+  default Optional<Course> inboundCourse() {
+    return Optional.empty();
+  }
+
   /** The published outbound course and any resolved true and magnetic values. */
   Optional<Course> outboundCourse();
 
@@ -156,9 +162,9 @@ public interface Leg {
   Optional<Double> rho();
 
   /**
-   * For legs with a recommended navaid this is the magnetic bearing to that navaid.
+   * The published radial from the recommended navaid, with its own north reference and variation.
    */
-  Optional<Double> theta();
+  Optional<Course> theta();
 
   /**
    * The Required Navigational Performance (RNP) needed to fly the leg.
@@ -269,11 +275,13 @@ public interface Leg {
 
     private final int sequenceNumber;
 
+    private final Course inboundCourse;
+
     private final Course outboundCourse;
 
     private final Double rho;
 
-    private final Double theta;
+    private final Course theta;
 
     private final Double rnp;
 
@@ -305,9 +313,12 @@ public interface Leg {
       this.centerFix = builder.centerFix;
       this.pathTerminator = requireNonNull(builder.pathTerminator);
       this.sequenceNumber = builder.sequenceNumber;
+      this.inboundCourse = builder.inboundCourse;
       this.outboundCourse = builder.outboundCourse;
       this.rho = builder.rho;
-      this.theta = builder.theta;
+      this.theta = ofNullable(builder.theta)
+          .map(radial -> radial.magneticVariation().isPresent() ? radial : radial.withMagneticVariationFrom(recommendedNavaid))
+          .orElse(null);
       this.rnp = builder.rnp;
       this.routeDistance = builder.routeDistance;
       this.holdTime = builder.holdTime;
@@ -347,6 +358,11 @@ public interface Leg {
     }
 
     @Override
+    public Optional<Course> inboundCourse() {
+      return ofNullable(inboundCourse);
+    }
+
+    @Override
     public Optional<Course> outboundCourse() {
       return Optional.ofNullable(outboundCourse);
     }
@@ -357,7 +373,7 @@ public interface Leg {
     }
 
     @Override
-    public Optional<Double> theta() {
+    public Optional<Course> theta() {
       return Optional.ofNullable(theta);
     }
 
@@ -422,6 +438,7 @@ public interface Leg {
           .recommendedNavaid(recommendedNavaid().orElse(null))
           .centerFix(centerFix().orElse(null))
           .sequenceNumber(sequenceNumber())
+          .inboundCourse(inboundCourse().orElse(null))
           .outboundCourse(outboundCourse().orElse(null))
           .rho(rho().orElse(null))
           .theta(theta().orElse(null))
@@ -460,6 +477,7 @@ public interface Leg {
           && Objects.equals(recommendedNavaid, standard.recommendedNavaid)
           && Objects.equals(centerFix, standard.centerFix)
           && pathTerminator == standard.pathTerminator
+          && Objects.equals(inboundCourse, standard.inboundCourse)
           && Objects.equals(outboundCourse, standard.outboundCourse)
           && Objects.equals(rho, standard.rho) && Objects.equals(theta, standard.theta)
           && Objects.equals(rnp, standard.rnp) && Objects.equals(routeDistance, standard.routeDistance)
@@ -480,7 +498,7 @@ public interface Leg {
     }
 
     private int computeHashCode() {
-      return Objects.hash(associatedFix, recommendedNavaid, centerFix, pathTerminator, sequenceNumber, outboundCourse, rho, theta, rnp, routeDistance, holdTime, verticalAngle, speedConstraint, altitudeConstraint, turnDirection, isFlyOverFix, isPublishedHoldingFix, isIntermediateOrInitialApproachFix, arcRadius);
+      return Objects.hash(associatedFix, recommendedNavaid, centerFix, pathTerminator, sequenceNumber, inboundCourse, outboundCourse, rho, theta, rnp, routeDistance, holdTime, verticalAngle, speedConstraint, altitudeConstraint, turnDirection, isFlyOverFix, isPublishedHoldingFix, isIntermediateOrInitialApproachFix, arcRadius);
     }
 
     @Override
@@ -491,6 +509,7 @@ public interface Leg {
           ", centerFix=" + centerFix +
           ", pathTerminator=" + pathTerminator +
           ", sequenceNumber=" + sequenceNumber +
+          ", inboundCourse=" + inboundCourse +
           ", outboundCourse=" + outboundCourse +
           ", rho=" + rho +
           ", theta=" + theta +
@@ -514,9 +533,11 @@ public interface Leg {
       private Fix centerFix;
       private final PathTerminator pathTerminator;
       private Integer sequenceNumber;
+      private Course inboundCourse;
+
       private Course outboundCourse;
       private Double rho;
-      private Double theta;
+      private Course theta;
       private Double rnp;
       private Double routeDistance;
       private Duration holdTime;
@@ -553,6 +574,11 @@ public interface Leg {
         return this;
       }
 
+      public Builder inboundCourse(Course inboundCourse) {
+        this.inboundCourse = inboundCourse;
+        return this;
+      }
+
       public Builder outboundCourse(Course outboundCourse) {
         this.outboundCourse = outboundCourse;
         return this;
@@ -563,7 +589,7 @@ public interface Leg {
         return this;
       }
 
-      public Builder theta(Double theta) {
+      public Builder theta(Course theta) {
         this.theta = theta;
         return this;
       }
@@ -675,6 +701,11 @@ public interface Leg {
     }
 
     @Override
+    public Optional<Course> inboundCourse() {
+      return delegate.inboundCourse();
+    }
+
+    @Override
     public Optional<Course> outboundCourse() {
       return delegate.outboundCourse();
     }
@@ -685,7 +716,7 @@ public interface Leg {
     }
 
     @Override
-    public Optional<Double> theta() {
+    public Optional<Course> theta() {
       return delegate.theta();
     }
 
@@ -826,7 +857,7 @@ public interface Leg {
       return this;
     }
 
-    public AfBuilder theta(double theta) {
+    public AfBuilder theta(Course theta) {
       this.delegate.theta(theta);
       return this;
     }
@@ -982,7 +1013,7 @@ public interface Leg {
       return this;
     }
 
-    public CfBuilder theta(Double theta) {
+    public CfBuilder theta(Course theta) {
       this.delegate.theta(theta);
       return this;
     }
@@ -1067,7 +1098,7 @@ public interface Leg {
       return this;
     }
 
-    public IfBuilder theta(Double theta) {
+    public IfBuilder theta(Course theta) {
       this.delegate.theta(theta);
       return this;
     }
@@ -1126,7 +1157,7 @@ public interface Leg {
       return this;
     }
 
-    public DfBuilder theta(Double theta) {
+    public DfBuilder theta(Course theta) {
       this.delegate.theta(theta);
       return this;
     }
@@ -1200,7 +1231,7 @@ public interface Leg {
       return this;
     }
 
-    public TfBuilder theta(Double theta) {
+    public TfBuilder theta(Course theta) {
       this.delegate.theta(theta);
       return this;
     }

@@ -79,7 +79,7 @@ class TestAfFeatureExtractor {
     Leg AF = AF();
 
     MagneticVariation localVariation = AF.recommendedNavaid().get().magneticVariation().get();
-    double projCourse = localVariation.magneticToTrue(AF.theta().get()) + 10.0;
+    double projCourse = localVariation.magneticToTrue(AF.theta().flatMap(Course::magneticDegrees).orElseThrow()) + 10.0;
 
     LatLong loc = AF.recommendedNavaid().get().projectOut(projCourse, AF.rho().get()).latLong();
     when(point.latLong()).thenReturn(loc);
@@ -112,7 +112,7 @@ class TestAfFeatureExtractor {
     Leg AF = AF();
 
     MagneticVariation localVariation = AF.recommendedNavaid().get().magneticVariation().get();
-    double halfTrueCourse = localVariation.magneticToTrue((AF.outboundCourse().flatMap(Course::magneticDegrees).get() + AF.theta().get()) / 2.0d);
+    double halfTrueCourse = localVariation.magneticToTrue((AF.outboundCourse().flatMap(Course::magneticDegrees).get() + AF.theta().flatMap(Course::magneticDegrees).orElseThrow()) / 2.0d);
 
     LatLong loc = AF.recommendedNavaid().get().projectOut(halfTrueCourse, AF.rho().get()).latLong();
     when(point.latLong()).thenReturn(loc);
@@ -133,7 +133,7 @@ class TestAfFeatureExtractor {
     Leg AF = AF();
 
     MagneticVariation localVariation = AF.recommendedNavaid().get().magneticVariation().get();
-    double halfTrueCourse = localVariation.magneticToTrue((AF.outboundCourse().flatMap(Course::magneticDegrees).get() + AF.theta().get()) / 2.0d);
+    double halfTrueCourse = localVariation.magneticToTrue((AF.outboundCourse().flatMap(Course::magneticDegrees).get() + AF.theta().flatMap(Course::magneticDegrees).orElseThrow()) / 2.0d);
 
     LatLong loc = AF.recommendedNavaid().get().projectOut(halfTrueCourse, AF.rho().get() - 1.0).latLong();
     when(point.latLong()).thenReturn(loc);
@@ -154,7 +154,7 @@ class TestAfFeatureExtractor {
     Leg AF = AF();
 
     MagneticVariation localVariation = AF.recommendedNavaid().get().magneticVariation().get();
-    double halfTrueCourse = localVariation.magneticToTrue((AF.outboundCourse().flatMap(Course::magneticDegrees).get() + AF.theta().get()) / 2.0d);
+    double halfTrueCourse = localVariation.magneticToTrue((AF.outboundCourse().flatMap(Course::magneticDegrees).get() + AF.theta().flatMap(Course::magneticDegrees).orElseThrow()) / 2.0d);
 
     LatLong loc = AF.recommendedNavaid().get().projectOut(halfTrueCourse, AF.rho().get() + 2.0).latLong();
     when(point.latLong()).thenReturn(loc);
@@ -201,7 +201,7 @@ class TestAfFeatureExtractor {
     when(AF.recommendedNavaid()).thenReturn((Optional) of(navaid));
     when(AF.outboundCourse()).thenReturn(of(Course.magnetic(98.0)));
     when(AF.outboundCourse()).thenReturn(of(Course.magnetic(98.0)));
-    when(AF.theta()).thenReturn(of(138.0));
+    when(AF.theta()).thenReturn(of(Course.magnetic(138.0)));
     when(AF.rho()).thenReturn(of(15.0));
     when(AF.turnDirection()).thenReturn((Optional) otd);
 

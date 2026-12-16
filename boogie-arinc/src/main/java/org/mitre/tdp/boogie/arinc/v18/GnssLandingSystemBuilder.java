@@ -3,6 +3,8 @@ package org.mitre.tdp.boogie.arinc.v18;
 import java.util.Optional;
 import java.util.function.Function;
 
+import org.mitre.tdp.boogie.Course;
+import org.mitre.tdp.boogie.arinc.ArincCourses;
 import org.mitre.tdp.boogie.arinc.ArincRecord;
 import org.mitre.tdp.boogie.arinc.model.ArincGnssLandingSystem;
 
@@ -13,7 +15,7 @@ public final class GnssLandingSystemBuilder implements Function<ArincRecord, Ari
   public ArincGnssLandingSystem.Builder apply(ArincRecord arincRecord) {
     Optional<String> glsCategory = arincRecord.optionalField("glsCategory");
     Optional<String> continuationRecordNumber = arincRecord.optionalField("continuationRecordNumber");
-    Optional<Double> glsApproachBearing = arincRecord.optionalField("glsApproachBearing");
+    Optional<Course> glsApproachBearing = ArincCourses.parse(arincRecord, "glsApproachBearing");
     Optional<String> glsStationIdent = arincRecord.optionalField("glsStationIdentifier");
     Optional<Integer> serviceVolumes = arincRecord.optionalField("serviceVolumeRadius");
     Optional<String> tdmaSlots = arincRecord.optionalField("tdmaSlots");

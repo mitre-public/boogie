@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import org.junit.jupiter.api.Test;
-import org.mitre.caasd.commons.Course;
 import org.mitre.caasd.commons.Distance;
 import org.mitre.caasd.commons.LatLong;
 
@@ -58,7 +57,7 @@ class FixTest {
 
     return Fix.fixRadialDistance(
         fix,
-        Course.ofDegrees(0.),
+        Course.magnetic(0.),
         Distance.ofNauticalMiles(11.)
     );
   }

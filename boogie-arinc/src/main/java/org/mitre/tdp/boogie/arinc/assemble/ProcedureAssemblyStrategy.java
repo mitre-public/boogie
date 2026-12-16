@@ -103,10 +103,8 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
 
       Course outboundCourse = leg.outboundCourse().orElse(null);
       // An AF boundary course is a radial of the recommended navaid.
-      if (outboundCourse != null && outboundCourse.reference() == CourseReference.MAGNETIC
-          && outboundCourse.magneticVariation().isPresent()
-          && leg.pathTerm() == PathTerminator.AF && recommendedNavaid != null) {
-        outboundCourse = recommendedNavaid.magneticVariation().map(outboundCourse::withMagneticVariation).orElse(outboundCourse);
+      if (outboundCourse != null && leg.pathTerm() == PathTerminator.AF) {
+        outboundCourse = outboundCourse.withMagneticVariationFrom(recommendedNavaid);
       }
 
       return Leg.builder(leg.pathTerm(), leg.sequenceNumber())
@@ -116,7 +114,7 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
           .speedConstraint(speedConstraint)
           .altitudeConstraint(altitudeConstraint)
           .outboundCourse(outboundCourse)
-          .theta(leg.theta().orElse(null))
+          .theta(leg.theta().map(Course::magnetic).orElse(null))
           .rho(leg.rho().orElse(null))
           .rnp(leg.rnp().orElse(null))
           .verticalAngle(leg.verticalAngle().orElse(null))
@@ -163,20 +161,28 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
     }
 
     private Msa.Record<ArincMsa> convertMsa(ArincMsa msa) {
+      boolean trueBearings = msa.magneticTrueIndicator() == MagneticTrueIndicator.T;
+      CourseReference reference = trueBearings ? CourseReference.TRUE : CourseReference.MAGNETIC;
       return Msa.record(msa, Msa.builder()
           .centerFixIdentifier(msa.centerFixIdentifier())
-          .trueBearings(msa.magneticTrueIndicator() == MagneticTrueIndicator.T)
-          .sectors(msa.sectors())
+          .trueBearings(trueBearings)
+          .sectors(msa.sectors().stream().map(sector -> new Msa.StandardSector(
+              Course.of(sector.sectorBearingBegin(), reference), Course.of(sector.sectorBearingEnd(), reference),
+              sector.sectorAltitude(), sector.sectorRadius())).toList())
           .build());
     }
 
     private Taa.Record<ArincTaa> convertTaa(ArincTaa taa) {
+      boolean trueBearings = taa.magneticTrueIndicator().filter(MagneticTrueIndicator.T::equals).isPresent();
+      CourseReference reference = trueBearings ? CourseReference.TRUE : CourseReference.MAGNETIC;
       return Taa.record(taa, Taa.builder()
           .taaIafWaypointIdentifier(taa.taaIafWaypointIdentifier())
           .taaSectorIdentifier(taa.taaSectorIdentifier())
           .sectorBearingWaypointIdentifier(taa.sectorBearingWaypointIdentifier().orElse(null))
-          .trueBearings(taa.magneticTrueIndicator().filter(MagneticTrueIndicator.T::equals).isPresent())
-          .sectors(taa.sectors())
+          .trueBearings(trueBearings)
+          .sectors(taa.sectors().stream().map(sector -> new Taa.StandardSector(
+              Course.of(sector.sectorBearingBegin(), reference), Course.of(sector.sectorBearingEnd(), reference),
+              sector.sectorAltitude(), sector.sectorRadiusStart(), sector.sectorRadiusEnd(), sector.procedureTurn())).toList())
           .build());
     }
 

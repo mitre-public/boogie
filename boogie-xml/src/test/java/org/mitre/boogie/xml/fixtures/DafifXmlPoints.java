@@ -327,7 +327,7 @@ final class DafifXmlPoints {
       target.setRunwayRef(refs.runway(source.airportIdentification(), source.runwayIdentifier()));
       source.ilsMlsCategory().map(DafifXmlPoints::category).ifPresent(target::setCategory);
       source.navaidFrequency().flatMap(DafifXmlPoints::frequency).ifPresent(target::setLocalizerGlideslopeFrequency);
-      source.ilsBearingCourse().flatMap(DafifXmlPoints::course).ifPresent(target::setApproachCourseBearing);
+      source.course().map(CifpXmlPoints::bearing).ifPresent(target::setApproachCourseBearing);
       source.localizerWidth().map(BigDecimal::valueOf).ifPresent(target::setLocalizerWidth);
       source.ilsSlaveVariation().map(DafifXmlPoints::ilsStationDeclination).ifPresent(target::setStationDeclination);
       source.localizerOrGlideSlopeLocation().ifPresent(value -> localizerPosition(target, value));
@@ -488,18 +488,6 @@ final class DafifXmlPoints {
     target.setStationDeclinationEWT(StationDeclinationEWT.EAST);
     if (degrees < 0) target.setStationDeclinationEWT(StationDeclinationEWT.WEST);
     return target;
-  }
-
-  static Optional<Bearing> course(String value) {
-    if (value.endsWith("G")) return Optional.empty();
-    boolean isTrue = value.endsWith("T");
-    String numeric = value;
-    if (isTrue) numeric = value.substring(0, value.length() - 1) + "0";
-    Optional<BigDecimal> number = number(numeric);
-    if (number.isEmpty()) return Optional.empty();
-    Bearing target = bearing(number.orElseThrow().doubleValue());
-    target.setIsTrueBearing(isTrue);
-    return Optional.of(target);
   }
 
   private static void localizerPosition(LocalizerGlideslope target, String value) {

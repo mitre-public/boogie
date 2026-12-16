@@ -9,11 +9,13 @@ import org.mitre.tdp.boogie.arinc.ArincDouble;
  * Values from official government sources will be used when available. The field contains magnetic bearing in degrees and tenths
  * of a degree, with the decimal point suppressed. For routes charted with true courses, the last character of this field will
  * contain a “T” in place of tenths of a degree.
- * <br>
- * For now this parser explicitly drops "True Courses" from the field spec - as they are relatively uncommon and dealing with the
- * true course component downstream is annoying.
  */
 public final class InboundMagneticCourse extends ArincDouble {
+
+  @Override
+  protected boolean supportsTrueCourse() {
+    return true;
+  }
 
   @Override
   public int fieldLength() {

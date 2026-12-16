@@ -18,8 +18,9 @@ utility classes for commonly encountered situations when working with navigation
 
 `Airport.courseReference()` retains the airport's declared `TRUE` or `MAGNETIC` reference.
 An empty value means mixed or unspecified data, so use the individual course references.
-`Leg.outboundCourse()` returns a Boogie `Course` that retains the published degrees and north reference.
-`Runway.course()` returns a CAASD Commons course in true degrees.
+`Leg.inboundCourse()`, `Leg.outboundCourse()`, `Leg.theta()`, and `Runway.course()` return a Boogie `Course`
+that retains the published degrees and north reference.
+For the true runway angle, use `runway.course().flatMap(Course::trueDegrees)`.
 
 ```java
 Course published = Course.magnetic(125.0).withMagneticVariation(MagneticVariation.ofDegrees(12.0));
@@ -32,7 +33,9 @@ Use `Course.of(degrees, reference)` when the reference comes from data, or
 `magnetic(degrees)` and `trueCourse(degrees)` when it is known at the call site.
 `withMagneticVariation(variation)` makes both representations available. If the variation is unavailable,
 the accessor for the other reference returns an empty value. `trueDegrees(supplier)` supports a contextual
-fallback for consumers that can resolve the variation later. Theta remains a magnetic radial relative to the recommended navaid.
+fallback for consumers that can resolve the variation later. For theta, assembly starts with the published
+navaid radial and uses the recommended navaid's variation when available.
+When a source supplies both values, `Course.ofTrueAndMagnetic(trueDegrees, magneticDegrees)` preserves the published pair.
 
 ### Navigation interfaces
 

@@ -162,7 +162,7 @@ public final class ArincAirwayLeg implements ArincModel {
   /**
    * See {@link InboundMagneticCourse}.
    */
-  private final Double inboundMagneticCourse;
+  private final Course inboundCourse;
   /**
    * See {@link MinimumAltitude}.
    */
@@ -241,7 +241,7 @@ public final class ArincAirwayLeg implements ArincModel {
     this.routeHoldDistanceTime = builder.routeHoldDistanceTime;
     this.holdTime = builder.holdTime;
     this.routeDistance = builder.routeDistance;
-    this.inboundMagneticCourse = builder.inboundMagneticCourse;
+    this.inboundCourse = builder.inboundCourse;
     this.minAltitude1 = builder.minAltitude1;
     this.minAltitude2 = builder.minAltitude2;
     this.maxAltitude = builder.maxAltitude;
@@ -382,8 +382,12 @@ public final class ArincAirwayLeg implements ArincModel {
     return Optional.ofNullable(routeDistance);
   }
 
+  public Optional<Course> inboundCourse() {
+    return Optional.ofNullable(inboundCourse);
+  }
+
   public Optional<Double> inboundMagneticCourse() {
-    return Optional.ofNullable(inboundMagneticCourse);
+    return inboundCourse().flatMap(Course::magneticDegrees);
   }
 
   public Optional<Double> minAltitude1() {
@@ -464,7 +468,7 @@ public final class ArincAirwayLeg implements ArincModel {
         .routeHoldDistanceTime(routeHoldDistanceTime().orElse(null))
         .holdTime(holdTime().orElse(null))
         .routeDistance(routeDistance().orElse(null))
-        .inboundMagneticCourse(inboundMagneticCourse().orElse(null))
+        .inboundCourse(inboundCourse().orElse(null))
         .minAltitude1(minAltitude1().orElse(null))
         .minAltitude2(minAltitude2().orElse(null))
         .maxAltitude(maxAltitude().orElse(null))
@@ -516,7 +520,7 @@ public final class ArincAirwayLeg implements ArincModel {
         Objects.equals(routeHoldDistanceTime, arincAir.routeHoldDistanceTime) &&
         Objects.equals(holdTime, arincAir.holdTime) &&
         Objects.equals(routeDistance, arincAir.routeDistance) &&
-        Objects.equals(inboundMagneticCourse, arincAir.inboundMagneticCourse) &&
+        Objects.equals(inboundCourse, arincAir.inboundCourse) &&
         Objects.equals(minAltitude1, arincAir.minAltitude1) &&
         Objects.equals(minAltitude2, arincAir.minAltitude2) &&
         Objects.equals(maxAltitude, arincAir.maxAltitude) &&
@@ -533,7 +537,7 @@ public final class ArincAirwayLeg implements ArincModel {
 
   @Override
   public int hashCode() {
-    return Objects.hash(recordType, customerAreaCode, sectionCode, subSectionCode, routeIdentifier, sixthCharacter, sequenceNumber, fixIdentifier, fixIcaoRegion, fixSectionCode, fixSubSectionCode, continuationRecordNumber, waypointDescription, boundaryCode, routeType, level, directionRestriction, cruiseTableIndicator, euIndicator, recommendedNavaidIdentifier, recommendedNavaidIcaoRegion, theta, rnp, rho, outboundCourse, routeHoldDistanceTime, holdTime, routeDistance, inboundMagneticCourse, minAltitude1, minAltitude2, maxAltitude, fixedRadiusTransitionIndicator, verticalScaleFactor, rvsmMinLevel, rvsmMaxLevel, routeTypeQualifier1, routeTypeQualifier2, routeTypeQualifier3, fileRecordNumber, lastUpdateCycle);
+    return Objects.hash(recordType, customerAreaCode, sectionCode, subSectionCode, routeIdentifier, sixthCharacter, sequenceNumber, fixIdentifier, fixIcaoRegion, fixSectionCode, fixSubSectionCode, continuationRecordNumber, waypointDescription, boundaryCode, routeType, level, directionRestriction, cruiseTableIndicator, euIndicator, recommendedNavaidIdentifier, recommendedNavaidIcaoRegion, theta, rnp, rho, outboundCourse, routeHoldDistanceTime, holdTime, routeDistance, inboundCourse, minAltitude1, minAltitude2, maxAltitude, fixedRadiusTransitionIndicator, verticalScaleFactor, rvsmMinLevel, rvsmMaxLevel, routeTypeQualifier1, routeTypeQualifier2, routeTypeQualifier3, fileRecordNumber, lastUpdateCycle);
   }
 
   @Override
@@ -567,7 +571,7 @@ public final class ArincAirwayLeg implements ArincModel {
         ", routeHoldDistanceTime='" + routeHoldDistanceTime + '\'' +
         ", holdTime=" + holdTime +
         ", routeDistance=" + routeDistance +
-        ", inboundMagneticCourse=" + inboundMagneticCourse +
+        ", inboundCourse=" + inboundCourse +
         ", minAltitude1=" + minAltitude1 +
         ", minAltitude2=" + minAltitude2 +
         ", maxAltitude=" + maxAltitude +
@@ -612,7 +616,7 @@ public final class ArincAirwayLeg implements ArincModel {
     private String routeHoldDistanceTime;
     private Duration holdTime;
     private Double routeDistance;
-    private Double inboundMagneticCourse;
+    private Course inboundCourse;
     private Double minAltitude1;
     private Double minAltitude2;
     private Double maxAltitude;
@@ -771,9 +775,13 @@ public final class ArincAirwayLeg implements ArincModel {
       return this;
     }
 
-    public Builder inboundMagneticCourse(Double inboundMagneticCourse) {
-      this.inboundMagneticCourse = inboundMagneticCourse;
+    public Builder inboundCourse(Course inboundCourse) {
+      this.inboundCourse = inboundCourse;
       return this;
+    }
+
+    public Builder inboundMagneticCourse(Double inboundMagneticCourse) {
+      return inboundCourse(Optional.ofNullable(inboundMagneticCourse).map(Course::magnetic).orElse(null));
     }
 
     public Builder minAltitude1(Double minAltitude1) {

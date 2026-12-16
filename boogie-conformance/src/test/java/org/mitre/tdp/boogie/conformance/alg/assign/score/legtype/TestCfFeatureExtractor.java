@@ -69,7 +69,7 @@ class TestCfFeatureExtractor {
     when(CF.recommendedNavaid()).thenReturn((Optional) Optional.of(navaid));
     when(CF.outboundCourse()).thenReturn(Optional.of(Course.magnetic(199.4)));
     when(CF.outboundCourse()).thenReturn(Optional.of(Course.magnetic(199.4)));
-    when(CF.theta()).thenReturn(Optional.of(13.7));
+    when(CF.theta()).thenReturn(Optional.of(Course.magnetic(13.7)));
     when(CF.rho()).thenReturn(Optional.of(137.2));
     when(CF.routeDistance()).thenReturn(Optional.of(2.7));
 

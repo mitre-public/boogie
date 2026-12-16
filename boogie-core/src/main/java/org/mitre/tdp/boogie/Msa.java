@@ -163,12 +163,15 @@ public interface Msa {
    */
   interface Sector {
 
-    int sectorBearingBegin();
+    Course sectorBearingBegin();
 
-    int sectorBearingEnd();
+    Course sectorBearingEnd();
 
     int sectorAltitude();
 
     int sectorRadius();
   }
+
+  record StandardSector(Course sectorBearingBegin, Course sectorBearingEnd, int sectorAltitude, int sectorRadius)
+      implements Sector { }
 }

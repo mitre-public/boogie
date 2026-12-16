@@ -11,7 +11,7 @@ import javax.annotation.Nullable;
 /**
  * A course in degrees together with the north reference used to express it.
  *
- * <p>The published value is preserved. A magnetic variation, when available, resolves the other reference.
+ * <p>Published values are preserved. A magnetic variation, when available, resolves an unpublished reference.
  */
 public final class Course implements Serializable {
 
@@ -19,18 +19,26 @@ public final class Course implements Serializable {
 
   private final CourseReference reference;
   private final MagneticVariation magneticVariation;
+  private final Double publishedMagneticDegrees;
 
-  private Course(double degrees, CourseReference reference, @Nullable MagneticVariation magneticVariation) {
+  private Course(double degrees, CourseReference reference, @Nullable MagneticVariation magneticVariation,
+      @Nullable Double publishedMagneticDegrees) {
     this.degrees = degrees;
     this.reference = requireNonNull(reference, "Course reference cannot be null.");
     this.magneticVariation = magneticVariation;
+    this.publishedMagneticDegrees = publishedMagneticDegrees;
   }
 
   /**
    * Attaches a known north reference to published degrees without converting the value.
    */
   public static Course of(double degrees, CourseReference reference) {
-    return new Course(degrees, reference, null);
+    return new Course(degrees, reference, null, null);
+  }
+
+  /** Preserves both published values, using true north as the primary reference. */
+  public static Course ofTrueAndMagnetic(double trueDegrees, double magneticDegrees) {
+    return new Course(trueDegrees, CourseReference.TRUE, null, magneticDegrees);
   }
 
   public static Course magnetic(double degrees) {
@@ -52,7 +60,13 @@ public final class Course implements Serializable {
 
   public Course withMagneticVariation(MagneticVariation variation) {
     requireNonNull(variation);
-    return variation.equals(magneticVariation) ? this : new Course(degrees, reference, variation);
+    return variation.equals(magneticVariation) ? this : new Course(degrees, reference, variation, publishedMagneticDegrees);
+  }
+
+  /** Uses the variation of the fix that defines the course's north reference, when available. */
+  public Course withMagneticVariationFrom(@Nullable Fix referenceFix) {
+    return Optional.ofNullable(referenceFix).flatMap(Fix::magneticVariation)
+        .map(this::withMagneticVariation).orElse(this);
   }
 
   public Optional<MagneticVariation> magneticVariation() {
@@ -68,7 +82,8 @@ public final class Course implements Serializable {
   public Optional<Double> magneticDegrees() {
     return reference == CourseReference.MAGNETIC
         ? Optional.of(degrees)
-        : magneticVariation().map(variation -> normalize(variation.trueToMagnetic(degrees)));
+        : Optional.ofNullable(publishedMagneticDegrees)
+            .or(() -> magneticVariation().map(variation -> normalize(variation.trueToMagnetic(degrees))));
   }
 
   /**
@@ -98,12 +113,13 @@ public final class Course implements Serializable {
     }
     Course that = (Course) o;
     return Double.compare(degrees, that.degrees) == 0 && reference == that.reference
-        && Objects.equals(magneticVariation, that.magneticVariation);
+        && Objects.equals(magneticVariation, that.magneticVariation)
+        && Objects.equals(publishedMagneticDegrees, that.publishedMagneticDegrees);
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(degrees, reference, magneticVariation);
+    return Objects.hash(degrees, reference, magneticVariation, publishedMagneticDegrees);
   }
 
   @Override
@@ -112,6 +128,7 @@ public final class Course implements Serializable {
         "degrees=" + degrees +
         ", reference=" + reference +
         ", magneticVariation=" + magneticVariation +
+        ", publishedMagneticDegrees=" + publishedMagneticDegrees +
         '}';
   }
 }

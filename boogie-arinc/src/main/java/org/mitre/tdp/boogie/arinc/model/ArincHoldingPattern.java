@@ -5,6 +5,8 @@ import java.util.Comparator;
 import java.util.Objects;
 import java.util.Optional;
 
+import org.mitre.tdp.boogie.Course;
+
 import org.mitre.tdp.boogie.TurnDirection;
 import org.mitre.tdp.boogie.arinc.v18.field.ArcRadius;
 import org.mitre.tdp.boogie.arinc.v18.field.ContinuationRecordNumber;
@@ -98,7 +100,7 @@ public final class ArincHoldingPattern implements Comparable<ArincHoldingPattern
   /**
    * {@link InboundMagneticCourse}
    */
-  private final Double inboundHoldingCourse;
+  private final Course inboundHoldingCourse;
   /**
    * {@link TurnDirection}
    */
@@ -271,7 +273,7 @@ public final class ArincHoldingPattern implements Comparable<ArincHoldingPattern
     return Optional.ofNullable(continuationRecordNumber);
   }
 
-  public Double inboundHoldingCourse() {
+  public Course inboundHoldingCourse() {
     return inboundHoldingCourse;
   }
 
@@ -441,7 +443,7 @@ public final class ArincHoldingPattern implements Comparable<ArincHoldingPattern
     private SectionCode fixSectionCode;
     private String fixSubsectionCode;
     private String continuationRecordNumber;
-    private Double inboundHoldingCourse;
+    private Course inboundHoldingCourse;
     private org.mitre.tdp.boogie.arinc.v18.field.TurnDirection turnDirection;
     private Double legLength;
     private Duration legTime;
@@ -518,7 +520,7 @@ public final class ArincHoldingPattern implements Comparable<ArincHoldingPattern
       return this;
     }
 
-    public Builder inboundHoldingCourse(Double inboundHoldingCourse) {
+    public Builder inboundHoldingCourse(Course inboundHoldingCourse) {
       this.inboundHoldingCourse = inboundHoldingCourse;
       return this;
     }

@@ -6,6 +6,8 @@ import java.util.Optional;
 
 import org.mitre.boogie.xml.model.fields.ArincBaseInfo;
 import org.mitre.boogie.xml.model.fields.ArincRecordInfo;
+import org.mitre.tdp.boogie.Course;
+import org.mitre.tdp.boogie.CourseReference;
 
 public final class ArincHoldingPattern {
 
@@ -124,6 +126,11 @@ public final class ArincHoldingPattern {
     return Optional.ofNullable(inboundHoldingCourseIsTrue);
   }
 
+  public Optional<Course> inboundHoldingCourse() {
+    CourseReference reference = Boolean.TRUE.equals(inboundHoldingCourseIsTrue) ? CourseReference.TRUE : CourseReference.MAGNETIC;
+    return inboundHoldingCourseValue().map(degrees -> Course.of(degrees, reference));
+  }
+
   public Optional<String> legInboundOutboundIndicator() {
     return Optional.ofNullable(legInboundOutboundIndicator);
   }
@@ -204,8 +211,8 @@ public final class ArincHoldingPattern {
     return Optional.ofNullable(inboundCourseNavaid);
   }
 
-  public Optional<Double> inboundCourseTheta() {
-    return Optional.ofNullable(inboundCourseTheta);
+  public Optional<Course> inboundCourseTheta() {
+    return Optional.ofNullable(inboundCourseTheta).map(Course::magnetic);
   }
 
   @Override

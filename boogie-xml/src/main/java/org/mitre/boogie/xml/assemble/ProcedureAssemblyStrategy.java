@@ -106,15 +106,17 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
       CourseReference reference = leg.courseIsTrue()
           .map(CourseReferences::fromTrueFlag)
           .orElse(defaultReference);
+      PathTerminator terminator = toPathTerminator(leg.pathAndTermination());
 
-      return Leg.builder(toPathTerminator(leg.pathAndTermination()), (int) leg.sequenceNumber())
+      return Leg.builder(terminator, (int) leg.sequenceNumber())
           .associatedFix(associatedFix)
           .recommendedNavaid(recommendedNavaid)
           .centerFix(centerFix)
           .outboundCourse(leg.courseValue()
               .map(value -> Course.of(value, reference))
+              .map(course -> terminator == PathTerminator.AF ? course.withMagneticVariationFrom(recommendedNavaid) : course)
               .orElse(null))
-          .theta(leg.theta().orElse(null))
+          .theta(leg.theta().map(Course::magnetic).orElse(null))
           .rho(leg.rho().orElse(null))
           .rnp(leg.rnp().orElse(null))
           // Path-termination distance, not the separate flight-planning legDistance.

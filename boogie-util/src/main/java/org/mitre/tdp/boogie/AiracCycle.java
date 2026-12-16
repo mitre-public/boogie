@@ -31,6 +31,15 @@ public final class AiracCycle {
     return CYCLE_TO_DATE.computeIfAbsent(cycle, c -> Airac.fromIdentifier(cycle).getEffective());
   }
 
+  /** Returns the start date when the cycle is present and valid. */
+  public static Optional<Instant> findStartDate(String cycle) {
+    try {
+      return Optional.ofNullable(cycle).map(AiracCycle::startDate);
+    } catch (IllegalArgumentException e) {
+      return Optional.empty();
+    }
+  }
+
   /**
    * This method returns the expiration Instant for the input AIRAC cycle.
    * @param cycle the YYCC cycle

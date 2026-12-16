@@ -114,7 +114,7 @@ class TestLegListDistanceEstimate {
 
     Leg leg1 = Leg.tfBuilder(associatedFix, 1).build();
     Leg leg2 = Leg.afBuilder(associatedFix, recommendedNavaid, 2, Course.magnetic(90.0))
-        .theta(45.0)
+        .theta(Course.magnetic(45.0))
         .rho(10.0)
         .turnDirection(TurnDirection.right())
         .build();

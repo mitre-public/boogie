@@ -36,6 +36,6 @@ public class MagneticHeading extends DafifDouble {
 
   @Override
   public String regex() {
-    return "(0\\.[1-9]|360\\.0|(([1-9][0-9]{0,1}|[1-2][0-9]{1,2}|3[0-5][0-9])\\.[0-9]))";
+    return "(0\\.[1-9]|360\\.0|([1-9][0-9]{0,1}|[1-2][0-9]{1,2}|3[0-5][0-9])\\.[0-9])?";
   }
 }

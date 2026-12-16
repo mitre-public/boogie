@@ -93,6 +93,11 @@ public final class ExpandedRouteLeg implements Serializable, Leg {
   }
 
   @Override
+  public Optional<Course> inboundCourse() {
+    return leg.inboundCourse();
+  }
+
+  @Override
   public Optional<Course> outboundCourse() {
     return leg.outboundCourse();
   }
@@ -103,7 +108,7 @@ public final class ExpandedRouteLeg implements Serializable, Leg {
   }
 
   @Override
-  public Optional<Double> theta() {
+  public Optional<Course> theta() {
     return leg.theta();
   }
 

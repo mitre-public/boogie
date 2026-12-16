@@ -204,10 +204,11 @@ public class AirwayAssemblerTest {
   void preservesTrueOutboundCourseOnTheSegmentEndingLeg() {
     var source = segment(10, "ADRIV", "CA400").atsRouteOutboundMagneticCourse("180.T").build();
     var airway = assembler.assemble(List.of(source)).findFirst().orElseThrow();
+    Course expected = Course.trueCourse(180.0).withMagneticVariationFrom(airway.legs().get(0).associatedFix().orElseThrow());
     assertAll(
         () -> assertTrue(airway.legs().get(0).outboundCourse().isEmpty()),
-        () -> assertEquals(180.0, airway.legs().get(1).outboundCourse().flatMap(Course::trueDegrees).orElseThrow()),
-        () -> assertTrue(airway.legs().get(1).outboundCourse().flatMap(Course::magneticDegrees).isEmpty())
+        () -> assertTrue(expected.magneticDegrees().isPresent()),
+        () -> assertEquals(expected, airway.legs().get(1).outboundCourse().orElseThrow())
     );
   }
 

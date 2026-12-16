@@ -33,7 +33,7 @@ public final class AirwayLegBuilder implements Function<ArincRecord, ArincAirway
     Optional<Double> rho = arincRecord.optionalField("rho");
     Optional<Course> outboundCourse = ArincCourses.parse(arincRecord, "outboundMagneticCourse");
     Optional<String> routeHoldDistanceTime = arincRecord.optionalField("routeHoldDistanceTime");
-    Optional<Double> inboundMagneticCourse = arincRecord.optionalField("inboundMagneticCourse");
+    Optional<Course> inboundCourse = ArincCourses.parse(arincRecord, "inboundMagneticCourse");
     Optional<Double> minAltitude1 = arincRecord.optionalField("minAltitude1");
     Optional<Double> minAltitude2 = arincRecord.optionalField("minAltitude2");
     Optional<Double> maxAltitude = arincRecord.optionalField("maxAltitude");
@@ -70,7 +70,7 @@ public final class AirwayLegBuilder implements Function<ArincRecord, ArincAirway
         .routeHoldDistanceTime(routeHoldDistanceTime.orElse(null))
         .routeDistance(routeHoldDistanceTime.flatMap(routeHoldDistanceTimeConverter::asDistanceInNm).orElse(null))
         .holdTime(routeHoldDistanceTime.flatMap(routeHoldDistanceTimeConverter::asDuration).orElse(null))
-        .inboundMagneticCourse(inboundMagneticCourse.orElse(null))
+        .inboundCourse(inboundCourse.orElse(null))
         .minAltitude1(minAltitude1.orElse(null))
         .minAltitude2(minAltitude2.orElse(null))
         .maxAltitude(maxAltitude.orElse(null))

@@ -4,6 +4,7 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 import org.mitre.tdp.boogie.Airway;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.PathTerminator;
@@ -70,8 +71,9 @@ public interface AirwayAssemblyStrategy<A, F, L> {
           .associatedFix(associatedFix)
           .recommendedNavaid(recommendedNavaid)
           .altitudeConstraint(altitudeConstraint)
-          .outboundCourse(leg.outboundCourse().orElse(null))
-          .theta(leg.theta().orElse(null))
+          .inboundCourse(leg.inboundCourse().map(course -> course.withMagneticVariationFrom(associatedFix)).orElse(null))
+          .outboundCourse(leg.outboundCourse().map(course -> course.withMagneticVariationFrom(associatedFix)).orElse(null))
+          .theta(leg.theta().map(Course::magnetic).orElse(null))
           .rho(leg.rho().orElse(null))
           .rnp(leg.rnp().orElse(null))
           .routeDistance(leg.routeDistance().orElse(null))

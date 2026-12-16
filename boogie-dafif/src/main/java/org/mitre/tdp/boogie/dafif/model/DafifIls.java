@@ -1,6 +1,9 @@
 package org.mitre.tdp.boogie.dafif.model;
 
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.dafif.DafifRecord;
+import org.mitre.tdp.boogie.dafif.utils.DafifCourses;
+import org.mitre.tdp.boogie.dafif.utils.DafifMagVars;
 import org.mitre.tdp.boogie.dafif.v81.field.AirportIdentification;
 import org.mitre.tdp.boogie.dafif.v81.field.Collocation;
 import org.mitre.tdp.boogie.dafif.v81.field.ComponentType;
@@ -348,6 +351,11 @@ public final class DafifIls implements DafifModel {
 
   public Optional<String> ilsBearingCourse() {
     return Optional.ofNullable(ilsBearingCourse);
+  }
+
+  public Optional<Course> course() {
+    return ilsBearingCourse().flatMap(DafifCourses::parse).map(course -> ilsSlaveVariation()
+        .map(DafifMagVars::fromDynamic).map(course::withMagneticVariation).orElse(course));
   }
 
   public Optional<Double> localizerWidth() {

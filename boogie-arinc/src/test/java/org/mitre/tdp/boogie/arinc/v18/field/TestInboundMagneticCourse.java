@@ -30,8 +30,8 @@ class TestInboundMagneticCourse {
    * We could add handling for these later.
    */
   @Test
-  void testParserFiltersTrueCourseInputs() {
-    assertEquals(Optional.empty(), parser.apply("123T"));
+  void testParserParsesTrueCourseInputsInWholeDegrees() {
+    assertEquals(Optional.of(123.0), parser.apply("123T"));
   }
 
   @Test

@@ -3,7 +3,6 @@ package org.mitre.tdp.boogie.dafif.assemble;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import org.mitre.caasd.commons.Pair;
 import org.mitre.tdp.boogie.Airport;
 import org.mitre.tdp.boogie.dafif.database.DafifTerminalAreaDatabase;
 import org.mitre.tdp.boogie.dafif.model.DafifAirport;
@@ -31,8 +30,8 @@ public interface AirportAssembler<A> {
     @Override
     public A assemble(DafifAirport a) {
       List<R> convertedRunways = database.runwaysAt(a.airportIdentification()).stream()
-          .map(runway -> Pair.of(runway, database.addRunwayFor(runway).orElse(null)))
-          .map(pair -> strategy.convertRunway(pair.first(), pair.second(), database.ilsComponentsForRunway(pair.first())))
+          .map(runway -> strategy.convertRunway(a, runway, database.addRunwayFor(runway).orElse(null),
+              database.ilsComponentsForRunway(runway)))
           .flatMap(List::stream)
           .collect(Collectors.toList());
       return strategy.convertAirport(a, convertedRunways);

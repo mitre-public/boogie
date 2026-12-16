@@ -27,7 +27,7 @@ class TestArincAirwayLeg {
 
   private static final String airway3 = "SCANER       A590        0210PASROPAEA0E C  OHFRA                     059422850590 FL180     FL600                         233652006";
 
-  private static final String trueCourseAirway = airway3.replace("05942285", "059T2285");
+  private static final String trueCourseAirway = airway3.replace("059422850590", "059T2285060T");
 
   @Test
   void testEqualsHashCode() {
@@ -89,6 +89,7 @@ class TestArincAirwayLeg {
         () -> assertEquals(Course.trueCourse(59.0), airway.outboundCourse().orElseThrow()),
         () -> assertTrue(airway.outboundMagneticCourse().isEmpty()),
         () -> assertEquals(59.0, airway.outboundTrueCourse().orElseThrow()),
+        () -> assertEquals(Course.trueCourse(60.0), airway.inboundCourse().orElseThrow()),
         () -> assertEquals(airway, rebuilt)
     );
   }

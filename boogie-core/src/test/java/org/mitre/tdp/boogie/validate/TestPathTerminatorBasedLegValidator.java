@@ -48,7 +48,7 @@ class TestPathTerminatorBasedLegValidator {
         .build();
 
     Leg leg = Leg.afBuilder(fix, fix, 1, Course.trueCourse(94.0))
-        .theta(90.0)
+        .theta(Course.magnetic(90.0))
         .rho(5.0)
         .turnDirection(TurnDirection.right())
         .build();

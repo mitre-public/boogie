@@ -386,6 +386,8 @@ applies the parent reference to an unsuffixed course while preserving an explici
 the published reference without changing the numeric degrees.
 
 Use `Leg.outboundCourse()` to retain the reference through route expansion and conformance.
-The assembled `Runway.course()` is always true: true bearings pass through, magnetic bearings use
-airport variation, and coordinate-derived bearings need no variation. Theta retains its magnetic,
-recommended-navaid-relative meaning independently of the outbound course.
+`Runway.course()` preserves the published bearing and its reference. If assembly derives the bearing from
+reciprocal runway coordinates, it uses true north. The owning airport or heliport's magnetic variation
+resolves the other reference when available. `Leg.theta()` carries the published magnetic radial and uses
+the recommended navaid's variation when available. The inbound and outbound courses on an airway fix
+use that fix's variation. MSA and TAA sector bearings retain the record's declared reference.

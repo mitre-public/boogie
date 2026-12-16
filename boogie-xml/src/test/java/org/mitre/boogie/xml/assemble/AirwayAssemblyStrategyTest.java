@@ -70,7 +70,7 @@ class AirwayAssemblyStrategyTest {
         () -> assertEquals("JMACK", result.associatedFix().orElseThrow().fixIdentifier()),
         () -> assertEquals("DTW", result.recommendedNavaid().orElseThrow().fixIdentifier()),
         () -> assertEquals(90.5, result.outboundCourse().flatMap(Course::magneticDegrees).orElseThrow(), 0.01),
-        () -> assertEquals(45.0, result.theta().orElseThrow(), 0.01),
+        () -> assertEquals(45.0, result.theta().flatMap(Course::magneticDegrees).orElseThrow(), 0.01),
         () -> assertEquals(10.0, result.rho().orElseThrow(), 0.01),
         () -> assertEquals(2.0, result.rnp().orElseThrow(), 0.01),
         () -> assertEquals(25.0, result.routeDistance().orElseThrow(), 0.01)
@@ -97,9 +97,14 @@ class AirwayAssemblyStrategyTest {
         .magneticVariation(MagneticVariation.ofDegrees(-5)).build();
     for (boolean isTrue : new boolean[] {true, false}) {
       ArincAirwayLeg source = ArincAirwayLeg.builder().sequenceNumber(10)
-          .outboundCourseValue(90.0).outboundCourseIsTrue(isTrue).build();
+          .outboundCourseValue(90.0).outboundCourseIsTrue(isTrue)
+          .inboundCourseValue(85.0).inboundCourseIsTrue(true).build();
       var expected = isTrue ? Course.trueCourse(90.0) : Course.magnetic(90.0);
-      assertEquals(expected, STRATEGY.convertLeg(source, fix, null).outboundCourse().orElseThrow());
+      Leg assembled = STRATEGY.convertLeg(source, fix, null);
+      assertAll(
+          () -> assertEquals(expected.withMagneticVariation(MagneticVariation.ofDegrees(-5)), assembled.outboundCourse().orElseThrow()),
+          () -> assertEquals(90.0, assembled.inboundCourse().flatMap(Course::magneticDegrees).orElseThrow())
+      );
     }
   }
 

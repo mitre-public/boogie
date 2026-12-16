@@ -3,6 +3,9 @@ package org.mitre.tdp.boogie.arinc.model;
 import java.util.Objects;
 import java.util.Optional;
 
+import org.mitre.tdp.boogie.Course;
+import org.mitre.tdp.boogie.MagneticVariation;
+
 import org.mitre.tdp.boogie.arinc.v18.field.ContinuationRecordNumber;
 import org.mitre.tdp.boogie.arinc.v18.field.CustomerAreaCode;
 import org.mitre.tdp.boogie.arinc.v18.field.GlideSlopePosition;
@@ -66,7 +69,7 @@ public final class ArincLocalizerGlideSlope implements ArincModel {
   /**
    * See {@link LocalizerBearing}.
    */
-  private final Double localizerBearing;
+  private final Course localizerBearing;
   private final Double glideSlopeLatitude;
   private final Double glideSlopeLongitude;
   /**
@@ -181,8 +184,9 @@ public final class ArincLocalizerGlideSlope implements ArincModel {
     return Optional.ofNullable(localizerLongitude);
   }
 
-  public Optional<Double> localizerBearing() {
-    return Optional.ofNullable(localizerBearing);
+  public Optional<Course> localizerBearing() {
+    return Optional.ofNullable(localizerBearing).map(course -> stationDeclination()
+        .map(MagneticVariation::ofDegrees).map(course::withMagneticVariation).orElse(course));
   }
 
   public Optional<Double> glideSlopeLatitude() {
@@ -264,7 +268,7 @@ public final class ArincLocalizerGlideSlope implements ArincModel {
         .runwayIdentifier(runwayIdentifier())
         .localizerLatitude(localizerLatitude().orElse(null))
         .localizerLongitude(localizerLongitude().orElse(null))
-        .localizerBearing(localizerBearing().orElse(null))
+        .localizerBearing(localizerBearing)
         .glideSlopeLatitude(glideSlopeLatitude().orElse(null))
         .glideSlopeLongitude(glideSlopeLongitude().orElse(null))
         .localizerPosition(localizerPosition().orElse(null))
@@ -379,7 +383,7 @@ public final class ArincLocalizerGlideSlope implements ArincModel {
     private String runwayIdentifier;
     private Double localizerLatitude;
     private Double localizerLongitude;
-    private Double localizerBearing;
+    private Course localizerBearing;
     private Double glideSlopeLatitude;
     private Double glideSlopeLongitude;
     private Integer localizerPosition;
@@ -462,7 +466,7 @@ public final class ArincLocalizerGlideSlope implements ArincModel {
       return this;
     }
 
-    public Builder localizerBearing(Double localizerBearing) {
+    public Builder localizerBearing(Course localizerBearing) {
       this.localizerBearing = localizerBearing;
       return this;
     }

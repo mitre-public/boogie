@@ -59,7 +59,7 @@ class ArincHoldingPatternConverterTest {
         () -> assertEquals(Optional.of(false), hp.isOnMissedApproach()),
         () -> assertEquals(Optional.of(1L), hp.multipleIndicator()),
         () -> assertEquals(Optional.of("NAVAID-DCA"), hp.inboundCourseNavaid()),
-        () -> assertEquals(Optional.of(180.0), hp.inboundCourseTheta())
+        () -> assertEquals(Optional.of(org.mitre.tdp.boogie.Course.magnetic(180.0)), hp.inboundCourseTheta())
     );
   }
 

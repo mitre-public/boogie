@@ -18,6 +18,7 @@ import org.mitre.boogie.xml.model.fields.RunwaySuffix;
 import org.mitre.boogie.xml.model.fields.TrueBearingSource;
 import org.mitre.boogie.xml.model.fields.VhfNavaidCoverage;
 import org.mitre.caasd.commons.LatLong;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.MagneticVariation;
 
 public final class ArincLocalizerGlideSlope implements ArincFixRecord {
@@ -170,6 +171,20 @@ public final class ArincLocalizerGlideSlope implements ArincFixRecord {
 
   public Optional<Boolean> approachCourseBearingIsTrueBearing() {
     return Optional.ofNullable(approachCourseBearingIsTrueBearing);
+  }
+
+  public Optional<Course> course() {
+    boolean isTrue = Boolean.TRUE.equals(approachCourseBearingIsTrueBearing);
+    Optional<Double> magnetic = approachCourseBearingValue().filter(value -> !isTrue);
+    return localizerTrueBearing()
+        .or(() -> approachCourseBearingValue().filter(value -> isTrue))
+        .map(truth -> magnetic.map(value -> Course.ofTrueAndMagnetic(truth, value))
+            .orElseGet(() -> resolvedCourse(Course.trueCourse(truth))))
+        .or(() -> magnetic.map(Course::magnetic).map(this::resolvedCourse));
+  }
+
+  private Course resolvedCourse(Course course) {
+    return stationDeclination().map(course::withMagneticVariation).orElse(course);
   }
 
   public Optional<PrecisionApproachCategory> category() {

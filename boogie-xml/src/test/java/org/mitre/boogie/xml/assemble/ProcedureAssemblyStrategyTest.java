@@ -175,7 +175,7 @@ class ProcedureAssemblyStrategyTest {
         () -> assertEquals("DTW", result.recommendedNavaid().orElseThrow().fixIdentifier()),
         () -> assertEquals("CENTER", result.centerFix().orElseThrow().fixIdentifier()),
         () -> assertEquals(90.5, result.outboundCourse().flatMap(Course::magneticDegrees).orElseThrow(), 0.01),
-        () -> assertEquals(45.0, result.theta().orElseThrow(), 0.01),
+        () -> assertEquals(45.0, result.theta().flatMap(Course::magneticDegrees).orElseThrow(), 0.01),
         () -> assertEquals(10.0, result.rho().orElseThrow(), 0.01),
         () -> assertEquals(2.0, result.rnp().orElseThrow(), 0.01),
         () -> assertEquals(25.0, result.routeDistance().orElseThrow(), 0.01),

@@ -8,9 +8,9 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 import javax.annotation.Nullable;
 
-import org.mitre.caasd.commons.Course;
 import org.mitre.caasd.commons.Distance;
 import org.mitre.caasd.commons.LatLong;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.CourseReference;
 import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.Runway;
@@ -37,16 +37,16 @@ final class RunwayAssembly {
             : Stream.of(pair, new RunwayPair(pair.otherEnd(), pair.thisRunway())));
   }
 
-  static Runway.Standard standardRunway(ArincRunway origin, ArincRunway reciprocal, Supplier<MagneticVariation> magneticVariation, @Nullable MagneticTrueIndicator airportReference) {
+  static Runway.Standard standardRunway(ArincRunway origin, ArincRunway reciprocal, Supplier<Optional<MagneticVariation>> magneticVariation,
+      @Nullable MagneticTrueIndicator airportReference) {
     CourseReference defaultReference = ofNullable(airportReference)
         .flatMap(MagneticTrueIndicator::courseReference)
         .orElse(CourseReference.MAGNETIC);
 
-    Optional<Course> trueCourse = origin.runwayBearing()
+    Optional<Course> course = origin.runwayBearing()
         .map(bearing -> ArincCourses.withDefaultReference(bearing, defaultReference))
-        .map(bearing -> bearing.trueDegrees(magneticVariation))
-        .map(Course::ofDegrees)
-        .or(() -> ofNullable(reciprocal).map(runway -> courseBetween(origin, runway)));
+        .or(() -> ofNullable(reciprocal).map(runway -> courseBetween(origin, runway)))
+        .map(bearing -> magneticVariation.get().map(bearing::withMagneticVariation).orElse(bearing));
 
     Optional<Distance> length = origin.runwayLength()
         .map(value -> value - origin.thresholdDisplacementDistance().orElse(0))
@@ -57,13 +57,14 @@ final class RunwayAssembly {
         .runwayIdentifier(origin.runwayIdentifier())
         .origin(LatLong.of(origin.latitude(), origin.longitude()))
         .length(length.orElse(null))
-        .course(trueCourse.orElse(null))
+        .course(course.orElse(null))
         .originElevation(origin.landingThresholdElevation().map(Distance::ofFeet).orElse(null))
         .build();
   }
 
   private static Course courseBetween(ArincRunway origin, ArincRunway reciprocal) {
-    return LatLong.of(origin.latitude(), origin.longitude())
-        .courseTo(LatLong.of(reciprocal.latitude(), reciprocal.longitude()));
+    double degrees = LatLong.of(origin.latitude(), origin.longitude())
+        .courseInDegrees(LatLong.of(reciprocal.latitude(), reciprocal.longitude()));
+    return Course.trueCourse(degrees);
   }
 }

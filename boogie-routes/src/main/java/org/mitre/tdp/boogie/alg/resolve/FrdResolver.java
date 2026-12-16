@@ -11,9 +11,9 @@ import static org.mitre.tdp.boogie.alg.split.RouteTokenVisitor.isTailoredBefore;
 import java.util.List;
 import java.util.stream.Stream;
 
-import org.mitre.caasd.commons.Course;
 import org.mitre.caasd.commons.Distance;
 import org.mitre.caasd.commons.Pair;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.alg.LookupService;
 import org.mitre.tdp.boogie.alg.split.RouteToken;
@@ -53,6 +53,6 @@ final class FrdResolver implements SingleTokenResolver {
     double crs = parseDouble(frd.substring(n - 6, n - 3));
     double dist = parseDouble(frd.substring(n - 3, n));
 
-    return Pair.of(Course.ofDegrees(crs), Distance.ofNauticalMiles(dist));
+    return Pair.of(Course.magnetic(crs), Distance.ofNauticalMiles(dist));
   }
 }

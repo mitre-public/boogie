@@ -104,7 +104,7 @@ final class CifpXmlRoutes {
     source.level().map(Enum::name).map(CifpXmlRoutes::level).ifPresent(target::setLevel);
     source.euIndicator().map(value -> value ? EuIndicator.RESTRICTION : EuIndicator.NO_RESTRICTION).ifPresent(target::setEuIndicator);
     source.routeDistance().map(BigDecimal::valueOf).ifPresent(target::setRouteDistanceFrom);
-    course(source.inboundMagneticCourse(), refs.airwayField(source, "inboundMagneticCourse")).ifPresent(target::setInboundCourse);
+    source.inboundCourse().map(CifpXmlRoutes::referencedCourse).ifPresent(target::setInboundCourse);
     course(source.outboundMagneticCourse(), refs.airwayField(source, "outboundMagneticCourse")).ifPresent(target::setOutboundCourse);
     source.theta().map(BigDecimal::valueOf).ifPresent(target::setTheta);
     source.rho().map(BigDecimal::valueOf).ifPresent(target::setRho);
@@ -400,8 +400,7 @@ final class CifpXmlRoutes {
     target.setFixRef(refs.fix(source.fixSectionCode().name(), source.fixSubsectionCode(), source.fixIdentifier(),
         source.fixIcaoRegion(), source.regionCode().orElse(null)));
     source.regionCode().ifPresent(ident -> target.setPortRef(refs.port(ident, source.icaoRegion().orElse(""))));
-    course(Optional.of(source.inboundHoldingCourse()), refs.holdingField(source, "inboundHoldingCourse"))
-        .ifPresent(target::setInboundHoldingCourse);
+    target.setInboundHoldingCourse(referencedCourse(source.inboundHoldingCourse()));
     switch (source.turnDirection().name()) {
       case "L" -> target.setTurnDirection(Turn.LEFT);
       case "R" -> target.setTurnDirection(Turn.RIGHT);
@@ -593,6 +592,13 @@ final class CifpXmlRoutes {
   private static BigDecimal procedureDecimal(Double value) {
     // The typed procedure model stores these fields as floats; avoid serializing their double widening artifacts.
     return new BigDecimal(Float.toString(value.floatValue()));
+  }
+
+  private static Course referencedCourse(org.mitre.tdp.boogie.Course source) {
+    Course target = new Course();
+    target.setCourseValue(BigDecimal.valueOf(source.degrees()));
+    target.setIsTrue(source.reference() == org.mitre.tdp.boogie.CourseReference.TRUE);
+    return target;
   }
 
   private static Course magneticCourse(Double value) {

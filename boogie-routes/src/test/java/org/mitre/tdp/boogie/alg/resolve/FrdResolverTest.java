@@ -8,10 +8,10 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
-import org.mitre.caasd.commons.Course;
 import org.mitre.caasd.commons.Distance;
 import org.mitre.caasd.commons.LatLong;
 import org.mitre.caasd.commons.Pair;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.alg.LookupService;
 import org.mitre.tdp.boogie.alg.split.RouteToken;
@@ -24,7 +24,7 @@ class FrdResolverTest {
     Pair<Course, Distance> bearingAndDistance = FrdResolver.bearingDistance("HTO354018");
 
     assertAll(
-        () -> assertEquals(354., bearingAndDistance.first().inDegrees(), 0.01),
+        () -> assertEquals(354., bearingAndDistance.first().degrees(), 0.01),
         () -> assertEquals(18., bearingAndDistance.second().inNauticalMiles(), 0.01)
     );
   }
@@ -43,7 +43,7 @@ class FrdResolverTest {
     assertAll(
         () -> assertEquals("JIMMY", frd.infrastructure().fix().fixIdentifier(), "Identifier"),
         () -> assertEquals(LatLong.of(0., 0.), frd.infrastructure().fix().latLong(), "LatLong"),
-        () -> assertEquals(Course.ofDegrees(354.), frd.infrastructure().radial(), "Radial"),
+        () -> assertEquals(354., frd.infrastructure().radial().magneticDegrees().orElseThrow(), "Radial"),
         () -> assertEquals(Distance.ofNauticalMiles(18.), frd.infrastructure().distance(), "Distance")
     );
   }
@@ -60,7 +60,7 @@ class FrdResolverTest {
     assertAll(
         () -> assertEquals("JIMMY", frd.infrastructure().fix().fixIdentifier(), "Identifier"),
         () -> assertEquals(LatLong.of(0., 0.), frd.infrastructure().fix().latLong(), "LatLong"),
-        () -> assertEquals(Course.ofDegrees(354.), frd.infrastructure().radial(), "Radial"),
+        () -> assertEquals(354., frd.infrastructure().radial().magneticDegrees().orElseThrow(), "Radial"),
         () -> assertEquals(Distance.ofNauticalMiles(18.), frd.infrastructure().distance(), "Distance")
     );
   }

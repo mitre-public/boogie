@@ -11,6 +11,7 @@ import org.mitre.tdp.boogie.CourseReference;
 import java.util.Optional;
 import org.mitre.caasd.commons.LatLong;
 import org.mitre.tdp.boogie.Airport;
+import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.Helipad;
 import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.Runway;
@@ -32,7 +33,7 @@ class AirportAssemblyStrategyTest {
     ArincRunway runway = testRunway("RW15", RWY09L_POSITION, 95.0, isTrue, null, 10000L);
     Runway assembled = STRATEGY.convertRunway(airport, runway, null, null, null);
     assertAll(
-        () -> assertEquals(expected, assembled.course().orElseThrow().inDegrees(), 0.0001),
+        () -> assertEquals(expected, assembled.course().flatMap(Course::trueDegrees).orElseThrow(), 0.0001),
         () -> assertEquals(Optional.ofNullable(airportReference), STRATEGY.convertAirport(airport, List.of(assembled), List.of()).courseReference())
     );
   }
@@ -64,7 +65,7 @@ class AirportAssemblyStrategyTest {
   }
 
   @Test
-  void convertRunway_withTrueBearing() {
+  void convertRunway_preservesBothPublishedBearings() {
     ArincAirport airport = testAirport("KDTW", AIRPORT_POSITION);
     ArincRunway origin = testRunway("RW09L", RWY09L_POSITION, 95.0, false, 91.0, 10000L);
     ArincRunway reciprocal = testRunway("RW27R", RWY27R_POSITION, 270.0, true, 270.0, 10000L);
@@ -74,21 +75,24 @@ class AirportAssemblyStrategyTest {
     assertAll(
         () -> assertEquals("RW09L", result.runwayIdentifier()),
         () -> assertEquals(RWY09L_POSITION, result.origin()),
-        () -> assertTrue(result.course().isPresent()),
-        () -> assertEquals(91.0, result.course().get().inDegrees(), 0.01,
-            "Dedicated true bearing should take precedence over the generic magnetic bearing"),
+        () -> assertEquals(Course.ofTrueAndMagnetic(91.0, 95.0), result.course().orElseThrow()),
         () -> assertTrue(result.length().isPresent())
     );
   }
 
   @Test
-  void convertRunway_withBearingMarkedTrueDoesNotApplyAirportVariation() {
+  void convertRunway_withBearingMarkedTrueResolvesMagneticDegrees() {
     ArincAirport airport = testAirport("KDTW", AIRPORT_POSITION);
     ArincRunway origin = testRunway("RW09L", RWY09L_POSITION, 95.0, true, null, 10000L);
 
     Runway result = STRATEGY.convertRunway(airport, origin, null, null, null);
 
-    assertEquals(95.0, result.course().orElseThrow().inDegrees(), 0.01);
+    Course bearing = result.course().orElseThrow();
+    assertAll(
+        () -> assertEquals(CourseReference.TRUE, bearing.reference()),
+        () -> assertEquals(95.0, bearing.trueDegrees().orElseThrow(), 0.01),
+        () -> assertEquals(100.0, bearing.magneticDegrees().orElseThrow(), 0.01)
+    );
   }
 
   @Test
@@ -98,10 +102,12 @@ class AirportAssemblyStrategyTest {
 
     Runway result = STRATEGY.convertRunway(airport, origin, null, null, null);
 
+    Course bearing = result.course().orElseThrow();
     assertAll(
         () -> assertEquals("RW09L", result.runwayIdentifier()),
-        () -> assertEquals(90.0, result.course().orElseThrow().inDegrees(), 0.01,
-            "Should convert magnetic bearing to true using the airport variation")
+        () -> assertEquals(CourseReference.MAGNETIC, bearing.reference()),
+        () -> assertEquals(95.0, bearing.magneticDegrees().orElseThrow(), 0.01),
+        () -> assertEquals(90.0, bearing.trueDegrees().orElseThrow(), 0.01)
     );
   }
 
@@ -114,10 +120,12 @@ class AirportAssemblyStrategyTest {
     Runway result = STRATEGY.convertRunway(airport, origin, reciprocal, null, null);
     double expected = RWY09L_POSITION.courseTo(RWY27R_POSITION).inDegrees();
 
+    Course bearing = result.course().orElseThrow();
     assertAll(
         () -> assertEquals("RW09L", result.runwayIdentifier()),
-        () -> assertEquals(expected, result.course().orElseThrow().inDegrees(), 0.01,
-            "Coordinate-derived bearing is already true")
+        () -> assertEquals(CourseReference.TRUE, bearing.reference()),
+        () -> assertEquals(expected, bearing.trueDegrees().orElseThrow(), 0.01),
+        () -> assertEquals(expected + 5.0, bearing.magneticDegrees().orElseThrow(), 0.01)
     );
   }
 

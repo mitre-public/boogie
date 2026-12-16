@@ -42,6 +42,20 @@ class CourseTest {
   }
 
   @Test
+  void preservesBothPublishedValuesWithOrWithoutVariation() {
+    Course published = Course.ofTrueAndMagnetic(5.0, 360.0);
+    Course withVariation = published.withMagneticVariation(MagneticVariation.ofDegrees(12.0));
+
+    assertAll(
+        () -> assertEquals(CourseReference.TRUE, published.reference()),
+        () -> assertEquals(5.0, published.degrees()),
+        () -> assertEquals(5.0, withVariation.trueDegrees().orElseThrow()),
+        () -> assertEquals(360.0, published.magneticDegrees().orElseThrow()),
+        () -> assertEquals(360.0, withVariation.magneticDegrees().orElseThrow())
+    );
+  }
+
+  @Test
   void rejectsAnUnspecifiedReferenceOrMissingRequiredVariation() {
     assertAll(
         () -> assertThrows(NullPointerException.class, () -> Course.of(125.0, null)),

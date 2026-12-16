@@ -41,11 +41,12 @@ public final class MagneticVariationResolver {
         .map(course -> course.trueDegrees(() -> magneticVariation(point, flyableLeg)));
   }
 
-  /**
-   * Resolves the current leg's theta to true degrees. Theta is always magnetic, independently of the outbound course reference.
-   */
+  /** Resolves the current leg's theta to true degrees independently of its outbound course. */
   public Optional<Double> thetaTrueCourse(ConformablePoint point, FlyableLeg flyableLeg) {
     return flyableLeg.current().theta()
-        .map(theta -> magneticVariation(point, flyableLeg).magneticToTrue(theta));
+        .map(theta -> theta.trueDegrees(() -> flyableLeg.current().recommendedNavaid()
+            .map(navaid -> navaid.magneticVariation()
+                .orElseGet(() -> MagneticVariation.from(navaid.latitude(), navaid.longitude(), point.time())))
+            .orElseGet(() -> magneticVariation(point, flyableLeg))));
   }
 }

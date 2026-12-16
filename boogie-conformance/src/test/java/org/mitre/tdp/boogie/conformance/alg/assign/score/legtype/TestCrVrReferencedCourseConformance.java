@@ -71,7 +71,7 @@ class TestCrVrReferencedCourseConformance {
   private FlyableLeg flyableLeg(PathTerminator pathTerminator, Course outboundCourse) {
     Leg leg = Leg.builder(pathTerminator, 1)
         .recommendedNavaid(NAVAID)
-        .theta(MAGNETIC_THETA)
+        .theta(Course.magnetic(MAGNETIC_THETA))
         .outboundCourse(outboundCourse)
         .build();
     Route route = Route.newRoute(List.of(leg), new Object());

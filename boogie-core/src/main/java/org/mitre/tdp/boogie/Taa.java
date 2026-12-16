@@ -211,9 +211,9 @@ public interface Taa {
    */
   interface Sector {
 
-    int sectorBearingBegin();
+    Course sectorBearingBegin();
 
-    int sectorBearingEnd();
+    Course sectorBearingEnd();
 
     int sectorAltitude();
 
@@ -223,4 +223,7 @@ public interface Taa {
 
     boolean procedureTurn();
   }
+
+  record StandardSector(Course sectorBearingBegin, Course sectorBearingEnd, int sectorAltitude, int sectorRadiusStart,
+                        int sectorRadiusEnd, boolean procedureTurn) implements Sector { }
 }

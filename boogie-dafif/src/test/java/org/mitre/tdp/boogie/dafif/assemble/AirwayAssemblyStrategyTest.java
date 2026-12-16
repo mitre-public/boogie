@@ -31,9 +31,10 @@ class AirwayAssemblyStrategyTest {
         .magneticVariation(MagneticVariation.ofDegrees(15.0)).build();
     var destination = Fix.builder().fixIdentifier("END").latLong(LatLong.of(41.0, -71.0))
         .magneticVariation(MagneticVariation.ofDegrees(25.0)).build();
-    var leg = AirwayAssemblyStrategy.standard().convertLeg(segment().atsRouteOutboundMagneticCourse(course).build(), fix, destination);
+    var leg = AirwayAssemblyStrategy.standard().convertLeg(segment().atsRouteOutboundMagneticCourse(course).atsRouteInboundMagneticCourse("90.0").build(), fix, destination);
     assertAll(
-        () -> assertEquals(Course.of(expected, reference), leg.outboundCourse().orElseThrow()),
+        () -> assertEquals(Course.of(expected, reference).withMagneticVariation(MagneticVariation.ofDegrees(15.0)), leg.outboundCourse().orElseThrow()),
+        () -> assertEquals(115.0, leg.inboundCourse().flatMap(Course::trueDegrees).orElseThrow()),
         () -> assertEquals(destination, leg.associatedFix().orElseThrow())
     );
   }

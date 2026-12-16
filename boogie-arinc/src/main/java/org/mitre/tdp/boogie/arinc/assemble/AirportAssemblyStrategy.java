@@ -1,7 +1,7 @@
 package org.mitre.tdp.boogie.arinc.assemble;
 
-import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import org.mitre.caasd.commons.LatLong;
 import org.mitre.tdp.boogie.*;
@@ -57,7 +57,7 @@ public interface AirportAssemblyStrategy<A, R, P> {
       return Airport.builder()
           .airportIdentifier(airport.airportIdentifier())
           .latLong(LatLong.of(airport.latitude(), airport.longitude()))
-          .magneticVariation(magneticVariation(airport))
+          .magneticVariation(magneticVariation(airport).orElse(null))
           .courseReference(airport.magneticTrueIndicator().flatMap(MagneticTrueIndicator::courseReference).orElse(null))
           .runways(convertedRunways)
           .helipads(convertedHelipads)
@@ -77,14 +77,11 @@ public interface AirportAssemblyStrategy<A, R, P> {
           .build();
     }
 
-    private MagneticVariation magneticVariation(ArincAirport airport) {
-
-      Instant cycleDate = AiracCycle.startDate(airport.lastUpdateCycle());
-
-      double degrees = airport.magneticVariation()
-          .orElseGet(() -> Declinations.declination(airport.latitude(), airport.longitude(), cycleDate));
-
-      return MagneticVariation.ofDegrees(degrees);
+    private Optional<MagneticVariation> magneticVariation(ArincAirport airport) {
+      return airport.magneticVariation()
+          .map(MagneticVariation::ofDegrees)
+          .or(() -> AiracCycle.findStartDate(airport.lastUpdateCycle())
+              .map(date -> MagneticVariation.from(airport.latitude(), airport.longitude(), date)));
     }
   }
 }

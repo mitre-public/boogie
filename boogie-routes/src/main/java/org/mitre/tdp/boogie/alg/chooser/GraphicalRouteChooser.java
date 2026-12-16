@@ -508,6 +508,11 @@ final class GraphicalRouteChooser implements RouteChooser {
     }
 
     @Override
+    public Optional<Course> inboundCourse() {
+      return leg.inboundCourse();
+    }
+
+    @Override
     public Optional<Course> outboundCourse() {
       return leg.outboundCourse();
     }
@@ -518,7 +523,7 @@ final class GraphicalRouteChooser implements RouteChooser {
     }
 
     @Override
-    public Optional<Double> theta() {
+    public Optional<Course> theta() {
       return leg.theta();
     }
 

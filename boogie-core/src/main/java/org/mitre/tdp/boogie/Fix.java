@@ -7,7 +7,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 
-import org.mitre.caasd.commons.Course;
 import org.mitre.caasd.commons.Distance;
 import org.mitre.caasd.commons.HasPosition;
 import org.mitre.caasd.commons.LatLong;
@@ -275,24 +274,26 @@ public interface Fix extends HasPosition {
 
     private FixRadialDistance(Fix origin, Course radial, Distance distance) {
       this.origin = requireNonNull(origin);
-      this.radial = requireNonNull(radial);
+      this.radial = resolveRadial(origin, requireNonNull(radial));
       this.distance = requireNonNull(distance);
-      this.projectedLocation = makeProjectedLocation(origin, radial, distance);
+      this.projectedLocation = origin.latLong().project(
+          org.mitre.caasd.commons.Course.ofDegrees(this.radial.trueDegrees().orElseThrow()), distance);
     }
 
-    private static LatLong makeProjectedLocation(Fix origin, Course radial, Distance distance) {
-
-      MagneticVariation variation = origin.magneticVariation()
-          .orElseGet(() -> MagneticVariation.ofDegrees(Declinations.approx(origin.latitude(), origin.longitude())));
-
-      return origin.latLong().project(variation.magneticToTrue(radial), distance);
+    private static Course resolveRadial(Fix origin, Course radial) {
+      if (radial.trueDegrees().isPresent() && radial.magneticDegrees().isPresent()) {
+        return radial;
+      }
+      MagneticVariation variation = origin.magneticVariation().orElseGet(() ->
+          MagneticVariation.ofDegrees(Declinations.approx(origin.latitude(), origin.longitude())));
+      return radial.withMagneticVariation(variation);
     }
 
     @Override
     public String fixIdentifier() {
       return String.format("%s%03d%03d",
           origin.fixIdentifier(),
-          Double.valueOf(radial.inDegrees()).intValue(),
+          (int) radial.degrees(),
           Double.valueOf(distance.inNauticalMiles()).intValue()
       );
     }

@@ -273,9 +273,10 @@ column definitions in the `DafifRecordSpec` implementations for the appropriate 
 5. **Fix references**: ATS segments with waypoint description codes `N` (NDB) or `V` (VOR) resolve their navaids through
    the waypoint table — the waypoint acts as a pointer to the navaid via `navaidIdentifier`, `navaidType`, `navaidCountryCode`,
    and `navaidKeyCode` fields.
-6. **Course values**: Some ATS outbound magnetic course values carry a `T` suffix indicating True course (e.g. `215.T`). The
-   assembler converts these using the departure fix's magnetic variation. Terminal true courses use the
-   available navaid, waypoint, or procedure variation. If the needed variation is missing, the core magnetic
+6. **Course values**: ATS courses with a `T` suffix use true north (e.g. `215.T`). Assembly preserves each
+   published course and uses variation from the departure fix for the outbound course and from the arrival
+   fix for the inbound course. Terminal courses use the available procedure variation, with the recommended
+   navaid supplying the reference for navaid radials. If the needed variation is missing, the derived
    course remains absent. Grid courses (`G`) also remain absent because the source does not identify a grid
    reference; the original course strings remain available in the DAFIF models.
 7. **RNP encoding**: DAFIF encodes a mantissa and exponent (`100` = 10 NM; `031` = 0.3 NM).
