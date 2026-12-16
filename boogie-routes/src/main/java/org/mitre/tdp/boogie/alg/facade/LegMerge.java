@@ -78,7 +78,7 @@ enum LegMerge {
         .associatedFix(previous.associatedFix().orElse(null))
         .recommendedNavaid(previous.recommendedNavaid().orElse(null))
         .centerFix(previous.centerFix().orElse(null))
-        .outboundMagneticCourse(previous.outboundMagneticCourse().orElse(null))
+        .outboundCourse(previous.outboundCourse().orElse(null))
         .theta(previous.theta().orElse(null))
         .rho(previous.rho().orElse(null))
         .rnp(previous.rnp().or(next::rnp).orElse(null))

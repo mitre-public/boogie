@@ -44,16 +44,17 @@ public class OneShotRecordParserLidoIntegrationTest {
         .filter(transition -> TransitionType.MISSED.equals(transition.transitionType()))
         .count();
 
+    // True-suffix bearings and courses keep the affected runways and course-required procedure legs in the assembly.
     assertAll(
         () -> assertEquals(26960, records.airports().size(), "Airports"),
-        () -> assertEquals(34092, airportRunwayCount, "Airport Runways"),
+        () -> assertEquals(34186, airportRunwayCount, "Airport Runways"),
         () -> assertEquals(32, heliportRunwayCount, "Heliport Runways"),
-        () -> assertEquals(34124, airportRunwayCount + heliportRunwayCount, "Runways"),
+        () -> assertEquals(34218, airportRunwayCount + heliportRunwayCount, "Runways"),
         () -> assertEquals(270393, records.fixes().size(), "Fixes"),
         () -> assertEquals(14588, records.airways().size(), "Airways"),
         () -> assertEquals(101085, records.procedures().size(), "Procedures"),
-        () -> assertEquals(245853, procedureTransitionCount, "Procedure Transitions"),
-        () -> assertEquals(861925, procedureLegCount, "Procedure Legs"),
+        () -> assertEquals(245880, procedureTransitionCount, "Procedure Transitions"),
+        () -> assertEquals(862176, procedureLegCount, "Procedure Legs"),
         () -> assertEquals(2, oibbN13lMissedApproaches, "Multiple missed approaches"),
         () -> assertEquals(357, records.firUirs().size(), "FIRs and UIRs"),
         () -> assertEquals(13232, records.controlledAirspaces().size(), "Controlled Airspaces"),

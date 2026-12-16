@@ -46,8 +46,8 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
    * that information an up-leveled required equipage to the basic categories most clients expect. Deriving this from the
    * 424 specification for all the legs in a procedure is non-trivial and easy to get wrong.
    *
-   * @param representative             a leg supplying the procedure's shared identifier, airport, and subsection metadata;
-   *                                   not necessarily the lowest-sequence leg or a leg from any particular transition type
+   * @param representative             the first leg of a common transition, otherwise a runway transition, otherwise any available
+   *                                   transition, supplying the procedure's shared identifier, airport, and subsection metadata
    * @param requiredNavigationEquipage the inferred minimum required navigation equipage for the procedure, this is derived from
    *                                   the various fine-grained transition-level equipage codes provided in the 424
    * @param transitions                the sequence of converted transition that make up the procedure, converted with {@code .convertTransition(...)}
@@ -105,7 +105,7 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
           .centerFix(centerFix)
           .speedConstraint(speedConstraint)
           .altitudeConstraint(altitudeConstraint)
-          .outboundMagneticCourse(leg.outboundMagneticCourse().orElse(null))
+          .outboundCourse(leg.outboundCourse().orElse(null))
           .theta(leg.theta().orElse(null))
           .rho(leg.rho().orElse(null))
           .rnp(leg.rnp().orElse(null))

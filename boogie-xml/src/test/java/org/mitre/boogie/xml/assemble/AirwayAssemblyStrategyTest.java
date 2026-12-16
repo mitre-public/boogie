@@ -11,6 +11,7 @@ import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.PathTerminator;
+import org.mitre.tdp.boogie.ReferencedCourse;
 import org.mitre.boogie.xml.model.ArincAirway;
 import org.mitre.boogie.xml.model.ArincAirwayLeg;
 
@@ -91,15 +92,30 @@ class AirwayAssemblyStrategyTest {
     );
   }
   @Test
-  void convertsTrueCourseAndPreservesMagneticCourse() {
+  void preservesPublishedCourseWithAFixPresent() {
     Fix fix = Fix.builder().fixIdentifier("FIX").latLong(LatLong.of(42.0, -83.0))
         .magneticVariation(MagneticVariation.ofDegrees(-5)).build();
     for (boolean isTrue : new boolean[] {true, false}) {
       ArincAirwayLeg source = ArincAirwayLeg.builder().sequenceNumber(10)
           .outboundCourseValue(90.0).outboundCourseIsTrue(isTrue).build();
-      assertEquals(isTrue ? 95.0 : 90.0,
-          STRATEGY.convertLeg(source, fix, null).outboundMagneticCourse().orElseThrow());
+      var expected = isTrue ? ReferencedCourse.trueCourse(90.0) : ReferencedCourse.magnetic(90.0);
+      assertEquals(expected, STRATEGY.convertLeg(source, fix, null).outboundCourse().orElseThrow());
     }
   }
 
+  @Test
+  void convertLeg_preservesTrueCourseReference() {
+    ArincAirwayLeg leg = ArincAirwayLeg.builder()
+        .sequenceNumber(20)
+        .outboundCourseValue(125.)
+        .outboundCourseIsTrue(true)
+        .build();
+
+    Leg result = STRATEGY.convertLeg(leg, null, null);
+
+    assertAll(
+        () -> assertEquals(125., result.outboundTrueCourse().orElseThrow()),
+        () -> assertTrue(result.outboundMagneticCourse().isEmpty())
+    );
+  }
 }

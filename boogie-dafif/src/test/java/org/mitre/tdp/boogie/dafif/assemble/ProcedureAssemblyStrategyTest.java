@@ -29,7 +29,7 @@ import com.google.common.collect.Range;
 class ProcedureAssemblyStrategyTest {
 
   @Test
-  void trueCourseUsesTheSameVariationAsTheEmittedFix() {
+  void preservesTrueCourseWithDifferentFixAndNavaidVariations() {
     var source = parse(Map.of("terminalMagneticCourse", "341.T", "waypointMagneticVariation", "10.000000",
         "navaid1MagneticVariation", "11.000000"));
     var fix = Fix.builder().fixIdentifier("FIX").latLong(LatLong.of(40.0, -70.0))
@@ -39,8 +39,8 @@ class ProcedureAssemblyStrategyTest {
     var withFix = ProcedureAssemblyStrategy.standard().convertLeg(source, fix, null, null);
     var withNav = ProcedureAssemblyStrategy.standard().convertLeg(source, fix, nav, null);
     assertAll(
-        () -> assertEquals(341.0, fix.magneticVariation().orElseThrow().magneticToTrue(withFix.outboundMagneticCourse().orElseThrow()), 1e-9),
-        () -> assertEquals(341.0, nav.magneticVariation().orElseThrow().magneticToTrue(withNav.outboundMagneticCourse().orElseThrow()), 1e-9)
+        () -> assertEquals(341.0, withFix.outboundTrueCourse().orElseThrow()),
+        () -> assertEquals(341.0, withNav.outboundTrueCourse().orElseThrow())
     );
   }
 
@@ -57,16 +57,16 @@ class ProcedureAssemblyStrategyTest {
   }
 
   @Test
-  void convertsTrueCoursesUsingSourceVariationWithoutRelabelingAnUnreferencedCourse() {
+  void preservesPublishedTrueAndMagneticCoursesWithOrWithoutSourceVariation() {
     var trueCourse = assemble(Map.of("terminalMagneticCourse", "341.T", "waypointMagneticVariation", "10.000000"));
     var magneticCourse = assemble(Map.of("terminalMagneticCourse", "341.0", "waypointMagneticVariation", "10.000000"));
     var unknownVariation = assemble(Map.of("terminalMagneticCourse", "341.T"));
     var navaidCourse = assemble(Map.of("terminalMagneticCourse", "341.T", "navaid1MagneticVariation", "-10.000000"));
     assertAll(
-        () -> assertEquals(331.0, trueCourse.outboundMagneticCourse().orElseThrow(), 1e-9),
+        () -> assertEquals(341.0, trueCourse.outboundTrueCourse().orElseThrow()),
         () -> assertEquals(341.0, magneticCourse.outboundMagneticCourse().orElseThrow(), 1e-9),
-        () -> assertTrue(unknownVariation.outboundMagneticCourse().isEmpty()),
-        () -> assertEquals(351.0, navaidCourse.outboundMagneticCourse().orElseThrow(), 1e-9)
+        () -> assertEquals(341.0, unknownVariation.outboundTrueCourse().orElseThrow()),
+        () -> assertEquals(341.0, navaidCourse.outboundTrueCourse().orElseThrow())
     );
   }
 

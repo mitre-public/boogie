@@ -205,6 +205,23 @@ class ProcedureAssemblyStrategyTest {
   }
 
   @Test
+  void convertLeg_preservesTrueCourseReference() {
+    ArincProcedureLeg leg = ArincProcedureLeg.builder()
+        .sequenceNumber(20)
+        .pathAndTermination("CA")
+        .courseValue(125.)
+        .courseIsTrue(true)
+        .build();
+
+    Leg result = STRATEGY.convertLeg(leg, null, null, null);
+
+    assertAll(
+        () -> assertEquals(125., result.outboundTrueCourse().orElseThrow()),
+        () -> assertTrue(result.outboundMagneticCourse().isEmpty())
+    );
+  }
+
+  @Test
   void convertLeg_unknownPathTerminator_defaultsToTF() {
     ArincProcedureLeg leg = ArincProcedureLeg.builder()
         .sequenceNumber(30)
@@ -260,14 +277,14 @@ class ProcedureAssemblyStrategyTest {
   }
 
   @Test
-  void trueCourseUsesNavaidVariationBeforeFixVariation() {
+  void preservesTrueCourseWithOrWithoutFixAndNavaidVariations() {
     Fix fix = Fix.builder().fixIdentifier("FIX").latLong(testFix("FIX").latLong()).magneticVariation(MagneticVariation.ofDegrees(-5)).build();
     Fix nav = Fix.builder().fixIdentifier("NAV").latLong(testFix("NAV").latLong()).magneticVariation(MagneticVariation.ofDegrees(10)).build();
     var source = ArincProcedureLeg.builder().sequenceNumber(10).pathAndTermination("CF")
         .courseValue(5.0).courseIsTrue(true).build();
-    assertEquals(355.0, STRATEGY.convertLeg(source, fix, nav, null).outboundMagneticCourse().orElseThrow());
-    assertEquals(10.0, STRATEGY.convertLeg(source, fix, null, null).outboundMagneticCourse().orElseThrow());
-    assertTrue(STRATEGY.convertLeg(source, null, null, null).outboundMagneticCourse().isEmpty());
+    assertEquals(5.0, STRATEGY.convertLeg(source, fix, nav, null).outboundTrueCourse().orElseThrow());
+    assertEquals(5.0, STRATEGY.convertLeg(source, fix, null, null).outboundTrueCourse().orElseThrow());
+    assertEquals(5.0, STRATEGY.convertLeg(source, null, null, null).outboundTrueCourse().orElseThrow());
   }
 
 }

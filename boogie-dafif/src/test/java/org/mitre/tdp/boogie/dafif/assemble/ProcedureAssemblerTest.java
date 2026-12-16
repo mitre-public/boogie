@@ -3,6 +3,7 @@ package org.mitre.tdp.boogie.dafif.assemble;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -36,7 +37,7 @@ public class ProcedureAssemblerTest {
 
   @ParameterizedTest
   @ValueSource(ints = {1, 2})
-  void assembledLegsUseProcedureSpeedRulesAndDesignVariation(int procedureType) {
+  void assembledLegsUseProcedureSpeedRulesAndPreserveTrueCourses(int procedureType) {
     var parent = DafifTerminalParent.builder().airportIdentification("US00001").terminalProcedureType(procedureType)
         .terminalIdentifier("TEST1").icaoCode("KAAA").cycleDate(202601).procedureDesignMagvar("E010020")
         .levelOfService1("N").levelOfService2("N").levelOfService3("N").build();
@@ -52,7 +53,7 @@ public class ProcedureAssemblerTest {
         ProcedureAssemblyStrategy.standard(), FixAssemblyStrategy.standard()).assemble(List.of(parent)).findFirst().orElseThrow();
     var legs = procedure.transitions().iterator().next().legs();
     assertAll(
-        () -> assertEquals(331.0, legs.get(0).outboundMagneticCourse().orElseThrow(), 1e-9),
+        () -> assertEquals(341.0, legs.get(0).outboundTrueCourse().orElseThrow()),
         () -> assertEquals(210.0, legs.get(0).speedConstraint().upperEndpoint()),
         () -> assertEquals(210.0, legs.get(1).speedConstraint().upperEndpoint())
     );
@@ -117,5 +118,24 @@ public class ProcedureAssemblerTest {
     ).collect(Collectors.toList());
 
     assertEquals(2, procedures.size(), "Should assemble two procedures (one per airport/parent)");
+  }
+
+  @Test
+  void testTrueTerminalCourseReferenceIsPreserved() {
+    DafifTerminalSegment segment = DafifTerminalSegment.builder()
+        .airportIdentification("CYYH")
+        .terminalIdentifier("N15")
+        .terminalSequenceNumber(10)
+        .trackDescriptionCode("CA")
+        .terminalMagneticCourse("125.T")
+        .build();
+
+    Leg leg = ProcedureAssemblyStrategy.<Procedure, Transition, Leg, Fix>standard()
+        .convertLeg(segment, null, null, null);
+
+    assertAll(
+        () -> assertEquals(125., leg.outboundTrueCourse().orElseThrow()),
+        () -> assertTrue(leg.outboundMagneticCourse().isEmpty())
+    );
   }
 }

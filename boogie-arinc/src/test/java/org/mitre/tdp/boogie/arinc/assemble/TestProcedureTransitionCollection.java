@@ -205,20 +205,19 @@ class TestProcedureTransitionCollection {
   }
 
   @Test
-  void commonLegDeterminesEquipageInsteadOfTheProcedureRepresentative() {
+  void commonLegDeterminesEquipageAndSuppliesTheProcedureRepresentative() {
     ArincProcedureLeg approach = leg("ALPHA", 10).routeType("H").build();
     ArincProcedureLeg common = leg(null, 20).build();
     List<ArincProcedureLeg> input = List.of(approach, common);
 
     CapturedProcedure result = assemble(input);
 
-    assertSame(approach, result.representative());
+    assertSame(common, result.representative());
     assertEquals(RequiredNavigationEquipage.CONV, result.equipage());
-    assertEquals(new ArincRequiredEquipageClassifier().apply(legacyByType(input)), result.equipage());
   }
 
   @Test
-  void procedureRepresentativeUsesEncounterOrderWhileTransitionLegsRemainSorted() {
+  void selectsTheCommonRepresentativeWhileOtherTransitionLegsRemainSorted() {
     ArincProcedureLeg encounteredFirst = leg("ALPHA", 90).routeType("H").build();
     ArincProcedureLeg lowestSequence = leg("ALPHA", 10).routeType("H").build();
     ArincProcedureLeg common = leg(null, 20).build();
@@ -228,32 +227,28 @@ class TestProcedureTransitionCollection {
         .filter(transition -> transition.type() == TransitionType.APPROACH)
         .findFirst().orElseThrow();
 
-    assertSame(encounteredFirst, result.representative());
+    assertSame(common, result.representative());
     assertSame(lowestSequence, approach.representative());
     assertEquals(List.of(lowestSequence, encounteredFirst), approach.legs());
     assertEquals(RequiredNavigationEquipage.CONV, result.equipage());
   }
 
   @Test
-  void withoutCommonLegEquipageUsesTheFirstEncounteredTransition() {
+  void withoutCommonLegEquipageUsesTheFirstRunwayTransition() {
+    ArincProcedureLeg enroute = leg("ALPHA", 10).subSectionCode("D").routeType("3").build();
+    ArincProcedureLeg runway = leg("RW01", 20).subSectionCode("D").routeType("4").build();
     List<ArincProcedureLeg> input = List.of(
-        leg("ALPHA", 10).subSectionCode("D").routeType("1").build(),
-        leg("BRAVO", 20).subSectionCode("D").routeType("4").build(),
-        leg("CHARLIE", 30).subSectionCode("D").routeType("S").build()
+        enroute,
+        runway,
+        leg("RW02", 30).subSectionCode("D").routeType("S").build()
     );
-    Multimap<TransitionType, List<ArincProcedureLeg>> legacy = legacyByType(input);
-    ArincProcedureLeg firstEncountered = legacy.entries().iterator().next().getValue().get(0);
-    RequiredNavigationEquipage expected = switch (firstEncountered.routeType()) {
-      case "1" -> RequiredNavigationEquipage.CONV;
-      case "4" -> RequiredNavigationEquipage.RNAV;
-      case "S" -> RequiredNavigationEquipage.RNP;
-      default -> throw new AssertionError("Unexpected test route type");
-    };
 
     CapturedProcedure result = assemble(input);
 
+    ArincProcedureLeg firstEncountered = legacyByType(input).entries().iterator().next().getValue().get(0);
     assertSame(firstEncountered, result.transitions().get(0).representative());
-    assertEquals(expected, result.equipage());
+    assertSame(runway, result.representative());
+    assertEquals(RequiredNavigationEquipage.RNAV, result.equipage());
   }
 
   /** Legacy order oracle for duplicate-free inputs with markers only in eligible COMMON approach routes. */

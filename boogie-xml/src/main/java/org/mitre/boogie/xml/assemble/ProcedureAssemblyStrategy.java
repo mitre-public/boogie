@@ -6,18 +6,21 @@ import java.util.List;
 import com.google.common.collect.Range;
 import javax.annotation.Nullable;
 
+import org.mitre.tdp.boogie.CourseReference;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.PathTerminator;
 import org.mitre.tdp.boogie.Procedure;
 import org.mitre.tdp.boogie.ProcedureType;
 import org.mitre.tdp.boogie.RequiredNavigationEquipage;
+import org.mitre.tdp.boogie.ReferencedCourse;
 import org.mitre.tdp.boogie.Transition;
 import org.mitre.tdp.boogie.TransitionType;
 import org.mitre.tdp.boogie.TurnDirection;
 import org.mitre.boogie.xml.model.ArincProcedure;
 import org.mitre.boogie.xml.model.ArincProcedureLeg;
 import org.mitre.boogie.xml.model.ArincTransition;
+import org.mitre.boogie.xml.model.fields.ArincPortInfo;
 
 /**
  * Strategy class for converting XML model procedure records into client-defined procedure data models.
@@ -59,6 +62,11 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
    */
   L convertLeg(ArincProcedureLeg leg, @Nullable F associatedFix, @Nullable F recommendedNavaid, @Nullable F centerFix);
 
+  /** Converts a leg with its parent port's reference available. Legacy strategies may continue using the four-argument method. */
+  default L convertLeg(ArincProcedureLeg leg, @Nullable F associatedFix, @Nullable F recommendedNavaid, @Nullable F centerFix, ArincPortInfo portInfo) {
+    return convertLeg(leg, associatedFix, recommendedNavaid, centerFix);
+  }
+
   final class Standard implements ProcedureAssemblyStrategy<Procedure, Transition, Leg, Fix> {
 
     private Standard() {
@@ -86,11 +94,26 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
 
     @Override
     public Leg convertLeg(ArincProcedureLeg leg, @Nullable Fix associatedFix, @Nullable Fix recommendedNavaid, @Nullable Fix centerFix) {
+      return convertLeg(leg, associatedFix, recommendedNavaid, centerFix, CourseReference.MAGNETIC);
+    }
+
+    @Override
+    public Leg convertLeg(ArincProcedureLeg leg, @Nullable Fix associatedFix, @Nullable Fix recommendedNavaid, @Nullable Fix centerFix, ArincPortInfo portInfo) {
+      return convertLeg(leg, associatedFix, recommendedNavaid, centerFix, CourseReferences.forPort(portInfo));
+    }
+
+    private Leg convertLeg(ArincProcedureLeg leg, Fix associatedFix, Fix recommendedNavaid, Fix centerFix, CourseReference defaultReference) {
+      CourseReference reference = leg.courseIsTrue()
+          .map(CourseReferences::fromTrueFlag)
+          .orElse(defaultReference);
+
       return Leg.builder(toPathTerminator(leg.pathAndTermination()), (int) leg.sequenceNumber())
           .associatedFix(associatedFix)
           .recommendedNavaid(recommendedNavaid)
           .centerFix(centerFix)
-          .outboundMagneticCourse(AssemblyCourses.magnetic(leg.courseValue(), leg.courseIsTrue().orElse(false), associatedFix, recommendedNavaid).orElse(null))
+          .outboundCourse(leg.courseValue()
+              .map(value -> ReferencedCourse.of(value, reference))
+              .orElse(null))
           .theta(leg.theta().orElse(null))
           .rho(leg.rho().orElse(null))
           .rnp(leg.rnp().orElse(null))

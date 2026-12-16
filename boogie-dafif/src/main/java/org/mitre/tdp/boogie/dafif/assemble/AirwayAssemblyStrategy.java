@@ -1,7 +1,6 @@
 package org.mitre.tdp.boogie.dafif.assemble;
 
 import java.util.List;
-import java.util.Optional;
 import javax.annotation.Nullable;
 
 import org.mitre.tdp.boogie.Airway;
@@ -82,16 +81,9 @@ public interface AirwayAssemblyStrategy<A, F, L> {
 
     @Override
     public Leg convertLeg(DafifAirTrafficSegment segment, @Nullable Fix associatedFix) {
-      return convertLeg(segment, null, associatedFix);
-    }
-
-    @Override
-    public Leg convertLeg(DafifAirTrafficSegment segment, @Nullable Fix fromFix, @Nullable Fix associatedFix) {
       return Leg.builder(PathTerminator.TF, segment.atsRouteSequenceNumber())
           .associatedFix(associatedFix)
-          .outboundMagneticCourse(segment.atsRouteOutboundMagneticCourse()
-              .flatMap(course -> DafifCourses.magnetic(course, Optional.ofNullable(fromFix).flatMap(Fix::magneticVariation).orElse(null)))
-              .orElse(null))
+          .outboundCourse(segment.atsRouteOutboundMagneticCourse().flatMap(DafifCourses::parse).orElse(null))
           .routeDistance(segment.atsRouteDistance().orElse(null))
           .rnp(segment.requiredNavPerformance().map(DafifRnp::nauticalMiles).map(Number::doubleValue).orElse(null))
           .build();

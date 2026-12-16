@@ -5,6 +5,7 @@ import static java.util.Objects.checkFromToIndex;
 import java.util.Optional;
 import java.util.Set;
 
+import org.mitre.tdp.boogie.CourseReference;
 import org.mitre.tdp.boogie.arinc.FieldSpec;
 import org.mitre.tdp.boogie.arinc.SingleCharacterLookup;
 
@@ -21,6 +22,14 @@ public enum MagneticTrueIndicator implements FieldSpec<MagneticTrueIndicator> {
 
   private static final SingleCharacterLookup<MagneticTrueIndicator> VALUES =
       SingleCharacterLookup.of(Set.of("M", "T"), MagneticTrueIndicator::valueOf);
+
+  public Optional<CourseReference> courseReference() {
+    return switch (this) {
+      case T -> Optional.of(CourseReference.TRUE);
+      case M -> Optional.of(CourseReference.MAGNETIC);
+      case SPEC -> Optional.empty();
+    };
+  }
 
   @Override
   public int fieldLength() {

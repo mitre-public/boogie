@@ -2,7 +2,6 @@ package org.mitre.tdp.boogie.dafif.assemble;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -201,17 +200,13 @@ public class AirwayAssemblerTest {
   }
 
   @Test
-  void convertsTrueOutboundCourseUsingTheDepartureFixVariation() {
+  void preservesTrueOutboundCourseOnTheSegmentEndingLeg() {
     var source = segment(10, "ADRIV", "CA400").atsRouteOutboundMagneticCourse("180.T").build();
     var airway = assembler.assemble(List.of(source)).findFirst().orElseThrow();
-    var departure = airway.legs().get(0).associatedFix().orElseThrow();
-    var arrival = airway.legs().get(1).associatedFix().orElseThrow();
-    double departureVariation = departure.magneticVariation().orElseThrow().angle().inDegrees();
-    double arrivalVariation = arrival.magneticVariation().orElseThrow().angle().inDegrees();
-
     assertAll(
-        () -> assertNotEquals(departureVariation, arrivalVariation, "The fixture distinguishes the course's reference point"),
-        () -> assertEquals(180.0 - departureVariation, airway.legs().get(1).outboundMagneticCourse().orElseThrow(), 1e-9)
+        () -> assertTrue(airway.legs().get(0).outboundCourse().isEmpty()),
+        () -> assertEquals(180.0, airway.legs().get(1).outboundTrueCourse().orElseThrow()),
+        () -> assertTrue(airway.legs().get(1).outboundMagneticCourse().isEmpty())
     );
   }
 

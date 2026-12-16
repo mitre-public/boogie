@@ -157,20 +157,13 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
       TurnDirection turnDirection = leg.terminalSegmentTurnDirection().map(TurnDirector.INSTANCE).orElse(TurnDirection.either());
 
       Boolean isFlyOverFix = leg.terminalWaypointDescriptionCode2().map(FlyOverIndicator.INSTANCE).orElse(false);
-      // Match the variation on the emitted fixes, which core consumers use to recover a true course.
-      MagneticVariation variation = Optional.ofNullable(recommendedNavaid).flatMap(Fix::magneticVariation)
-          .or(() -> Optional.ofNullable(associatedFix).flatMap(Fix::magneticVariation))
-          .or(() -> leg.navaid1MagneticVariation().map(MagneticVariation::ofDegrees))
-          .or(() -> leg.waypointMagneticVariation().map(MagneticVariation::ofDegrees))
-          .orElse(fallbackVariation);
-
       return Leg.builder(pathTerminator, leg.terminalSequenceNumber())
           .associatedFix(associatedFix)
           .recommendedNavaid(recommendedNavaid)
           .centerFix(centerFix)
           .speedConstraint(speedConstraint)
           .altitudeConstraint(altitudeConstraint)
-          .outboundMagneticCourse(leg.terminalMagneticCourse().flatMap(course -> DafifCourses.magnetic(course, variation)).orElse(null))
+          .outboundCourse(leg.terminalMagneticCourse().flatMap(DafifCourses::parse).orElse(null))
           .theta(leg.nav1Bearing().orElse(null))
           .rho(leg.nav1Distance().orElse(null))
           .rnp(leg.requiredNavPerformance().orElse(null))

@@ -4,12 +4,16 @@ import com.google.common.collect.LinkedListMultimap;
 import com.google.common.collect.Multimap;
 import org.mitre.caasd.commons.Pair;
 import org.mitre.tdp.boogie.*;
+import org.mitre.tdp.boogie.arinc.ArincCourses;
 import org.mitre.tdp.boogie.arinc.database.ArincFixDatabase;
-import org.mitre.tdp.boogie.arinc.database.ArincTerminalAreaDatabase;
 import org.mitre.tdp.boogie.arinc.database.ArincProcedureAltitudeDatabase;
+import org.mitre.tdp.boogie.arinc.database.ArincTerminalAreaDatabase;
+import org.mitre.tdp.boogie.arinc.model.ArincAirport;
+import org.mitre.tdp.boogie.arinc.model.ArincHeliport;
 import org.mitre.tdp.boogie.arinc.model.ArincMsa;
 import org.mitre.tdp.boogie.arinc.model.ArincProcedureLeg;
 import org.mitre.tdp.boogie.arinc.model.ArincTaa;
+import org.mitre.tdp.boogie.arinc.v18.field.MagneticTrueIndicator;
 import org.mitre.tdp.boogie.arinc.v18.field.SectionCode;
 
 import java.util.Collection;
@@ -83,8 +87,7 @@ public interface ProcedureAssembler<P> {
     private P toProcedure(List<ArincProcedureLeg> arincProcedureLegs, ArincProcedureAltitudeDatabase altitudeDatabase) {
 
       // Procedure, airport, and subsection identifiers are shared by every leg in this group.
-      ArincProcedureLeg representative = arincProcedureLegs.get(0);
-      boolean isApproach = "F".equals(representative.subSectionCode().orElseThrow());
+      boolean isApproach = "F".equals(arincProcedureLegs.get(0).subSectionCode().orElseThrow());
 
       Collection<List<ArincProcedureLeg>> byTransition = transitionGrouper.apply(arincProcedureLegs);
 
@@ -100,19 +103,27 @@ public interface ProcedureAssembler<P> {
             }
           });
 
-      RequiredNavigationEquipage equipage = requiredEquipageClassifier.apply(byType);
+      // Prefer a common transition, then a runway transition; each transition is already ordered by sequence number.
+      ArincProcedureLeg representative = byType.get(TransitionType.COMMON).stream().findFirst()
+          .or(() -> byType.get(TransitionType.RUNWAY).stream().findFirst())
+          .or(() -> byType.values().stream().findFirst())
+          .map(transition -> transition.get(0))
+          .orElseThrow(IllegalStateException::new);
+      RequiredNavigationEquipage equipage = requiredEquipageClassifier.apply(representative);
+      Function<ArincProcedureLeg, L> convertLeg = inflator.forProcedure(representative);
 
       List<T> transitions = byType.entries().stream()
-          .map(entry -> toTransition(entry.getKey(), entry.getValue(), altitudeDatabase))
+          .map(entry -> toTransition(entry.getKey(), entry.getValue(), altitudeDatabase, convertLeg))
           .collect(Collectors.toList());
 
       return strategy.convertProcedure(representative, equipage, transitions);
     }
 
-    private T toTransition(TransitionType type, List<ArincProcedureLeg> legs, ArincProcedureAltitudeDatabase altitudeDatabase) {
+    private T toTransition(TransitionType type, List<ArincProcedureLeg> legs, ArincProcedureAltitudeDatabase altitudeDatabase,
+        Function<ArincProcedureLeg, L> convertLeg) {
       ArincProcedureLeg representative = legs.get(0);
 
-      return strategy.convertTransition(representative, type, legs.stream().map(inflator).collect(Collectors.toList()),
+      return strategy.convertTransition(representative, type, legs.stream().map(convertLeg).collect(Collectors.toList()),
           altitudeDatabase.msaFor(representative).orElse(null), altitudeDatabase.taaFor(representative).orElse(null));
     }
 
@@ -131,10 +142,11 @@ public interface ProcedureAssembler<P> {
      * the more complex interface implementation. This class leverages the {@link ArincFixDatabase} & {@link ArincTerminalAreaDatabase} to
      * identify and dereference these.
      */
-    static final class ArincProcedureLegConverter<P, T, L, F> implements Function<ArincProcedureLeg, L> {
+    static final class ArincProcedureLegConverter<P, T, L, F> {
 
       private final ProcedureAssemblyStrategy<P, T, L, F> strategy;
       private final FixDereferencer<F> fixDereferencer;
+      private final ArincTerminalAreaDatabase terminalDatabase;
 
       ArincProcedureLegConverter(
           ArincTerminalAreaDatabase arincTerminalAreaDatabase,
@@ -142,16 +154,42 @@ public interface ProcedureAssembler<P> {
           ProcedureAssemblyStrategy<P, T, L, F> procedureStrategy,
           FixAssemblyStrategy<F> fixStrategy) {
         this.strategy = requireNonNull(procedureStrategy);
+        this.terminalDatabase = requireNonNull(arincTerminalAreaDatabase);
         this.fixDereferencer = new FixDereferencer<>(FixAssembler.withStrategy(fixStrategy), arincTerminalAreaDatabase, arincFixDatabase);
       }
 
-      @Override
-      public L apply(ArincProcedureLeg arincProcedureLeg) {
+      Function<ArincProcedureLeg, L> forProcedure(ArincProcedureLeg representative) {
+        // Procedure groups share an airport identifier and region. Preserve section-specific lookup for mixed P/H groups.
+        CourseReference defaultReference = defaultReference(representative);
+        return leg -> apply(leg, leg.sectionCode() == representative.sectionCode() ? defaultReference : defaultReference(leg));
+      }
+
+      private L apply(ArincProcedureLeg arincProcedureLeg, CourseReference defaultReference) {
         Optional<F> associatedFix = associatedFix(arincProcedureLeg);
         Optional<F> recommendedNavaid = recommendedNavaid(arincProcedureLeg);
         Optional<F> centerFix = centerFix(arincProcedureLeg);
 
-        return strategy.convertLeg(arincProcedureLeg, associatedFix.orElse(null), recommendedNavaid.orElse(null), centerFix.orElse(null));
+        return strategy.convertLeg(withAirportReference(arincProcedureLeg, defaultReference), associatedFix.orElse(null), recommendedNavaid.orElse(null), centerFix.orElse(null));
+      }
+
+      private CourseReference defaultReference(ArincProcedureLeg leg) {
+        Optional<MagneticTrueIndicator> reference = leg.sectionCode() == SectionCode.H
+            ? terminalDatabase.heliport(leg.airportIdentifier(), leg.airportIcaoRegion()).flatMap(ArincHeliport::magneticTrueIndicator)
+            : terminalDatabase.airport(leg.airportIdentifier(), leg.airportIcaoRegion()).flatMap(ArincAirport::magneticTrueIndicator);
+        return reference.flatMap(MagneticTrueIndicator::courseReference).orElse(CourseReference.MAGNETIC);
+      }
+
+      /** Apply the parent declaration to unmarked courses without changing the source records. */
+      private ArincProcedureLeg withAirportReference(ArincProcedureLeg leg, CourseReference defaultReference) {
+        if (defaultReference == CourseReference.MAGNETIC) {
+          return leg;
+        }
+        ReferencedCourse course = leg.outboundCourse().orElse(null);
+        if (course == null) {
+          return leg;
+        }
+        ReferencedCourse resolvedCourse = ArincCourses.withDefaultReference(course, defaultReference);
+        return resolvedCourse == course ? leg : leg.toBuilder().outboundCourse(resolvedCourse).build();
       }
 
       Optional<F> associatedFix(ArincProcedureLeg arincProcedureLeg) {

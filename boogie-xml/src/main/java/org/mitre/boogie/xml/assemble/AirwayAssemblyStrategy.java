@@ -4,9 +4,11 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 import org.mitre.tdp.boogie.Airway;
+import org.mitre.tdp.boogie.CourseReference;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.PathTerminator;
+import org.mitre.tdp.boogie.ReferencedCourse;
 import org.mitre.boogie.xml.model.ArincAirway;
 import org.mitre.boogie.xml.model.ArincAirwayLeg;
 
@@ -51,10 +53,16 @@ public interface AirwayAssemblyStrategy<A, F, L> {
 
     @Override
     public Leg convertLeg(ArincAirwayLeg leg, @Nullable Fix associatedFix, @Nullable Fix recommendedNavaid) {
+      CourseReference reference = leg.outboundCourseIsTrue()
+          .map(CourseReferences::fromTrueFlag)
+          .orElse(CourseReference.MAGNETIC);
+
       return Leg.builder(PathTerminator.TF, (int) leg.sequenceNumber())
           .associatedFix(associatedFix)
           .recommendedNavaid(recommendedNavaid)
-          .outboundMagneticCourse(AssemblyCourses.magnetic(leg.outboundCourseValue(), leg.outboundCourseIsTrue().orElse(false), associatedFix, recommendedNavaid).orElse(null))
+          .outboundCourse(leg.outboundCourseValue()
+              .map(value -> ReferencedCourse.of(value, reference))
+              .orElse(null))
           .theta(leg.theta().orElse(null))
           .rho(leg.rho().orElse(null))
           .rnp(leg.rnp().orElse(null))
