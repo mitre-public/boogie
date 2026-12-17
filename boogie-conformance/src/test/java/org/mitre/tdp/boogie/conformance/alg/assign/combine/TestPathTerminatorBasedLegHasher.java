@@ -12,7 +12,7 @@ import javax.annotation.Nonnull;
 
 import org.junit.jupiter.api.Test;
 import org.mitre.caasd.commons.LatLong;
-import org.mitre.tdp.boogie.Course;
+import org.mitre.caasd.commons.Course;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.PathTerminator;
@@ -41,18 +41,18 @@ class TestPathTerminatorBasedLegHasher {
   }
 
   @Test
-  void testHashIncludesCourseReference() {
+  void testHashIncludesCourse() {
     PathTerminatorBasedLegHasher hasher = PathTerminatorBasedLegHasher.newInstance();
-    Leg magnetic = Leg.builder(PathTerminator.CA, 0)
-        .outboundCourse(Course.magnetic(125.))
+    Leg first = Leg.builder(PathTerminator.CA, 0)
+        .outboundCourse(Course.ofDegrees(125.))
         .altitudeConstraint(Range.atLeast(1000.))
         .build();
-    Leg truth = Leg.builder(PathTerminator.CA, 0)
-        .outboundCourse(Course.trueCourse(125.))
+    Leg second = Leg.builder(PathTerminator.CA, 0)
+        .outboundCourse(Course.ofDegrees(126.))
         .altitudeConstraint(Range.atLeast(1000.))
         .build();
 
-    assertNotEquals(hasher.apply(flyable(magnetic)), hasher.apply(flyable(truth)));
+    assertNotEquals(hasher.apply(flyable(first)), hasher.apply(flyable(second)));
   }
 
   private FlyableLeg flyable(Leg leg) {

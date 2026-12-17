@@ -14,6 +14,7 @@ import static org.mitre.tdp.boogie.CategoryOrType.TURBOPROP;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import org.mitre.caasd.commons.Course;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -43,7 +44,7 @@ public final class MockObjects {
 
   public static Leg leg(String name, double lat, double lon, PathTerminator type, int sequence, Double crs) {
     return Leg.builder(type, sequence).associatedFix(fix(name, lat, lon))
-        .outboundCourse(crs == null ? null : Course.magnetic(crs)).build();
+        .outboundCourse(crs == null ? null : Course.ofDegrees(crs)).build();
   }
 
   public static Leg TF(String name, double lat, double lon) {

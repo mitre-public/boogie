@@ -4,8 +4,7 @@ import java.time.Duration;
 import java.util.Optional;
 import java.util.function.Function;
 
-import org.mitre.tdp.boogie.Course;
-import org.mitre.tdp.boogie.arinc.ArincCourses;
+import org.mitre.tdp.boogie.arinc.model.ArincCourse;
 import org.mitre.tdp.boogie.arinc.ArincRecord;
 import org.mitre.tdp.boogie.arinc.model.ArincProcedureLeg;
 import org.mitre.tdp.boogie.arinc.v18.field.CustomerAreaCode;
@@ -36,7 +35,7 @@ public final class ProcedureLegBuilder implements Function<ArincRecord, ArincPro
     Optional<Double> arcRadius = arincRecord.optionalField("arcRadius");
     Optional<Double> theta = arincRecord.optionalField("theta");
     Optional<Double> rho = arincRecord.optionalField("rho");
-    Optional<Course> outboundCourse = ArincCourses.parse(arincRecord, "outboundMagneticCourse");
+    Optional<ArincCourse> outboundCourse = ArincCourse.parse(arincRecord, "outboundMagneticCourse");
     Optional<String> routeHoldDistanceTime = arincRecord.optionalField("routeHoldDistanceTime");
 
     RouteHoldDistanceTime routeHoldDistanceTimeConverter = new RouteHoldDistanceTime();

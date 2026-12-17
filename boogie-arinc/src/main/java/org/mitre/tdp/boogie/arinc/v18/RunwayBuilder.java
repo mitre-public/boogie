@@ -5,8 +5,7 @@ import static java.util.Objects.requireNonNull;
 import java.util.Optional;
 import java.util.function.Function;
 
-import org.mitre.tdp.boogie.Course;
-import org.mitre.tdp.boogie.arinc.ArincCourses;
+import org.mitre.tdp.boogie.arinc.model.ArincCourse;
 import org.mitre.tdp.boogie.arinc.ArincRecord;
 import org.mitre.tdp.boogie.arinc.model.ArincRunway;
 import org.mitre.tdp.boogie.arinc.v18.field.CustomerAreaCode;
@@ -21,7 +20,7 @@ public final class RunwayBuilder implements Function<ArincRecord, ArincRunway.Bu
     Optional<CustomerAreaCode> customerAreaCode = arincRecord.optionalField("customerAreaCode");
     Optional<String> continuationRecordNumber = arincRecord.optionalField("continuationRecordNumber");
     Optional<Integer> runwayLength = arincRecord.optionalField("runwayLength");
-    Optional<Course> runwayBearing = ArincCourses.parse(arincRecord, "runwayMagneticBearing");
+    Optional<ArincCourse> runwayBearing = ArincCourse.parse(arincRecord, "runwayMagneticBearing");
     Optional<Double> runwayGradient = arincRecord.optionalField("runwayGradient");
     Optional<Integer> landingThresholdElevation = arincRecord.optionalField("landingThresholdElevation");
     Optional<Integer> thresholdDisplacementDistance = arincRecord.optionalField("thresholdDisplacementDistance");

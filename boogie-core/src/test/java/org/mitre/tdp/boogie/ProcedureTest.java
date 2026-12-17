@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.mitre.caasd.commons.Course;
 import org.mitre.caasd.commons.LatLong;
 
 import nl.jqno.equalsverifier.EqualsVerifier;
@@ -54,9 +55,9 @@ class ProcedureTest {
                 .holdTime(Duration.ofSeconds(10))
                 .isFlyOverFix(true)
                 .isPublishedHoldingFix(true)
-                .outboundCourse(Course.magnetic(10.))
+                .outboundCourse(Course.ofDegrees(10.))
                 .routeDistance(10.)
-                .theta(Course.magnetic(10.))
+                .theta(Course.ofDegrees(10.))
                 .routeDistance(10.)
                 .build())
             .build()))

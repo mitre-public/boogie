@@ -3,7 +3,7 @@ package org.mitre.tdp.boogie.arinc.model;
 import java.util.Objects;
 import java.util.Optional;
 
-import org.mitre.tdp.boogie.Course;
+import org.mitre.caasd.commons.Course;
 import org.mitre.tdp.boogie.MagneticVariation;
 
 import org.mitre.tdp.boogie.arinc.v18.field.CustomerAreaCode;
@@ -26,7 +26,7 @@ public final class ArincGnssLandingSystem implements ArincModel {
   private final String continuationRecordNumber;
   private final int glsChannel;
   private final String runwayIdentifier;
-  private final Course glsApproachBearing;
+  private final ArincCourse glsApproachBearing;
   private final double latitude;
   private final double longitude;
   private final String glsStationIdent;
@@ -107,9 +107,18 @@ public final class ArincGnssLandingSystem implements ArincModel {
     return runwayIdentifier;
   }
 
-  public Optional<Course> glsApproachBearing() {
-    return Optional.ofNullable(glsApproachBearing).map(course -> Optional.ofNullable(magneticVariation())
-        .map(MagneticVariation::ofDegrees).map(course::withMagneticVariation).orElse(course));
+  /**
+   * The GLS approach bearing as published.
+   */
+  public Optional<ArincCourse> glsApproachBearing() {
+    return Optional.ofNullable(glsApproachBearing);
+  }
+
+  /** The GLS approach bearing in true degrees, converting a magnetic bearing with the station's variation when published. */
+  public Optional<Course> glsApproachTrueBearing() {
+    return glsApproachBearing().flatMap(course -> course.isTrue()
+        ? Optional.of(course.toTrue(MagneticVariation.ZERO))
+        : Optional.ofNullable(magneticVariation()).map(MagneticVariation::ofDegrees).map(variation -> course.toTrue(variation)));
   }
 
   public double stationLatitude() {
@@ -262,7 +271,7 @@ public final class ArincGnssLandingSystem implements ArincModel {
     private String continuationRecordNumber;
     private int glsChannel;
     private String runwayIdentifier;
-    private Course glsApproachBearing;
+    private ArincCourse glsApproachBearing;
     private double latitude;
     private double longitude;
     private String glsStationIdent;
@@ -333,7 +342,7 @@ public final class ArincGnssLandingSystem implements ArincModel {
       return this;
     }
 
-    public Builder glsApproachBearing(Course glsApproachBearing) {
+    public Builder glsApproachBearing(ArincCourse glsApproachBearing) {
       this.glsApproachBearing = glsApproachBearing;
       return this;
     }

@@ -1,5 +1,8 @@
 package org.mitre.boogie.xml.assemble;
 
+import org.mitre.tdp.boogie.util.UnresolvedCourseException;
+import java.util.stream.Stream;
+import java.util.Optional;
 import java.time.Duration;
 import java.util.List;
 
@@ -9,11 +12,11 @@ import javax.annotation.Nullable;
 import org.mitre.tdp.boogie.CourseReference;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
+import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.PathTerminator;
 import org.mitre.tdp.boogie.Procedure;
 import org.mitre.tdp.boogie.ProcedureType;
 import org.mitre.tdp.boogie.RequiredNavigationEquipage;
-import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.Transition;
 import org.mitre.tdp.boogie.TransitionType;
 import org.mitre.tdp.boogie.TurnDirection;
@@ -21,6 +24,8 @@ import org.mitre.boogie.xml.model.ArincProcedure;
 import org.mitre.boogie.xml.model.ArincProcedureLeg;
 import org.mitre.boogie.xml.model.ArincTransition;
 import org.mitre.boogie.xml.model.fields.ArincPortInfo;
+import org.mitre.tdp.boogie.arinc.model.ArincCourse;
+import org.mitre.tdp.boogie.util.TrueCourses;
 
 /**
  * Strategy class for converting XML model procedure records into client-defined procedure data models.
@@ -59,13 +64,13 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
    * @param associatedFix    the pre-assembled fix referenced by the leg's fixRef, may be null
    * @param recommendedNavaid the pre-assembled recommended navaid referenced by the leg's recNavaidRef, may be null
    * @param centerFix        the pre-assembled center fix referenced by the leg's centerFixRef, may be null
+   * @param portInfo         the parent port, for its default course reference
+   * @param procedureDesignMagneticVariation the leg's procedure design variation, else the procedure's, when published
+   * @param airportMagneticVariation         the port's published variation, else modeled at its location and cycle date
    */
-  L convertLeg(ArincProcedureLeg leg, @Nullable F associatedFix, @Nullable F recommendedNavaid, @Nullable F centerFix);
-
-  /** Converts a leg with its parent port's reference available. Legacy strategies may continue using the four-argument method. */
-  default L convertLeg(ArincProcedureLeg leg, @Nullable F associatedFix, @Nullable F recommendedNavaid, @Nullable F centerFix, ArincPortInfo portInfo) {
-    return convertLeg(leg, associatedFix, recommendedNavaid, centerFix);
-  }
+  L convertLeg(ArincProcedureLeg leg, @Nullable F associatedFix, @Nullable F recommendedNavaid, @Nullable F centerFix,
+      ArincPortInfo portInfo, @Nullable MagneticVariation procedureDesignMagneticVariation,
+      @Nullable MagneticVariation airportMagneticVariation);
 
   final class Standard implements ProcedureAssemblyStrategy<Procedure, Transition, Leg, Fix> {
 
@@ -93,30 +98,30 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
     }
 
     @Override
-    public Leg convertLeg(ArincProcedureLeg leg, @Nullable Fix associatedFix, @Nullable Fix recommendedNavaid, @Nullable Fix centerFix) {
-      return convertLeg(leg, associatedFix, recommendedNavaid, centerFix, CourseReference.MAGNETIC);
-    }
-
-    @Override
-    public Leg convertLeg(ArincProcedureLeg leg, @Nullable Fix associatedFix, @Nullable Fix recommendedNavaid, @Nullable Fix centerFix, ArincPortInfo portInfo) {
-      return convertLeg(leg, associatedFix, recommendedNavaid, centerFix, CourseReferences.forPort(portInfo));
-    }
-
-    private Leg convertLeg(ArincProcedureLeg leg, Fix associatedFix, Fix recommendedNavaid, Fix centerFix, CourseReference defaultReference) {
+    public Leg convertLeg(ArincProcedureLeg leg, @Nullable Fix associatedFix, @Nullable Fix recommendedNavaid, @Nullable Fix centerFix,
+        ArincPortInfo portInfo, @Nullable MagneticVariation procedureDesignMagneticVariation,
+        @Nullable MagneticVariation airportMagneticVariation) {
       CourseReference reference = leg.courseIsTrue()
           .map(CourseReferences::fromTrueFlag)
-          .orElse(defaultReference);
+          .orElseGet(() -> CourseReferences.forPort(portInfo));
       PathTerminator terminator = toPathTerminator(leg.pathAndTermination());
 
       return Leg.builder(terminator, (int) leg.sequenceNumber())
           .associatedFix(associatedFix)
           .recommendedNavaid(recommendedNavaid)
           .centerFix(centerFix)
-          .outboundCourse(leg.courseValue()
-              .map(value -> Course.of(value, reference))
-              .map(course -> terminator == PathTerminator.AF ? course.withMagneticVariationFrom(recommendedNavaid) : course)
+          .outboundCourse(leg.courseValue().map(value -> ArincCourse.of(value, reference))
+              .map(course -> course.isTrue() ? TrueCourses.ofDegrees(course.degrees())
+                  : course.toTrue(courseVariation(leg, procedureDesignMagneticVariation, recommendedNavaid, airportMagneticVariation, associatedFix)))
               .orElse(null))
-          .theta(leg.theta().map(Course::magnetic).orElse(null))
+          // On RF legs theta carries the inbound tangential track, which converts like a course; elsewhere it is a radial of the
+          // recommended navaid and uses the navaid's variation.
+          .inboundCourse(leg.theta().filter(value -> terminator == PathTerminator.RF)
+              .map(track -> TrueCourses.fromMagnetic(track, courseVariation(leg, procedureDesignMagneticVariation, recommendedNavaid, airportMagneticVariation, associatedFix)))
+              .orElse(null))
+          .theta(leg.theta().filter(value -> terminator != PathTerminator.RF)
+              .map(radial -> TrueCourses.fromMagnetic(radial, navaidVariation(leg, recommendedNavaid)))
+              .orElse(null))
           .rho(leg.rho().orElse(null))
           .rnp(leg.rnp().orElse(null))
           // Path-termination distance, not the separate flight-planning legDistance.
@@ -182,6 +187,26 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
       } catch (IllegalArgumentException e) {
         return PathTerminator.TF;
       }
+    }
+
+    /** The design variation, else the recommended navaid's, else the airport's, else the associated fix's. */
+    private static MagneticVariation courseVariation(ArincProcedureLeg leg, @Nullable MagneticVariation procedureDesignMagneticVariation,
+        @Nullable Fix recommendedNavaid, @Nullable MagneticVariation airportMagneticVariation, @Nullable Fix associatedFix) {
+      return Stream.of(
+              Optional.ofNullable(procedureDesignMagneticVariation),
+              Optional.ofNullable(recommendedNavaid).flatMap(Fix::magneticVariation),
+              Optional.ofNullable(airportMagneticVariation),
+              Optional.ofNullable(associatedFix).flatMap(Fix::magneticVariation))
+          .flatMap(Optional::stream)
+          .findFirst()
+          .orElseThrow(() -> new UnresolvedCourseException(String.format(
+              "No magnetic variation for the course of leg %d: no design variation, navaid, airport, or fix.", leg.sequenceNumber())));
+    }
+
+    private static MagneticVariation navaidVariation(ArincProcedureLeg leg, @Nullable Fix recommendedNavaid) {
+      return Optional.ofNullable(recommendedNavaid).flatMap(Fix::magneticVariation)
+          .orElseThrow(() -> new UnresolvedCourseException(String.format(
+              "No magnetic variation for the theta of leg %d: its recommended navaid did not resolve.", leg.sequenceNumber())));
     }
 
     private static TurnDirection toTurnDirection(String turnDirection) {

@@ -16,7 +16,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mitre.tdp.boogie.Course;
+import org.mitre.caasd.commons.Course;
 import org.mitre.tdp.boogie.Airway;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
@@ -204,11 +204,9 @@ public class AirwayAssemblerTest {
   void preservesTrueOutboundCourseOnTheSegmentEndingLeg() {
     var source = segment(10, "ADRIV", "CA400").atsRouteOutboundMagneticCourse("180.T").build();
     var airway = assembler.assemble(List.of(source)).findFirst().orElseThrow();
-    Course expected = Course.trueCourse(180.0).withMagneticVariationFrom(airway.legs().get(0).associatedFix().orElseThrow());
     assertAll(
         () -> assertTrue(airway.legs().get(0).outboundCourse().isEmpty()),
-        () -> assertTrue(expected.magneticDegrees().isPresent()),
-        () -> assertEquals(expected, airway.legs().get(1).outboundCourse().orElseThrow())
+        () -> assertEquals(Course.ofDegrees(180.0), airway.legs().get(1).outboundCourse().orElseThrow())
     );
   }
 

@@ -21,10 +21,9 @@ import org.mitre.tdp.boogie.Airport;
 import org.mitre.tdp.boogie.Airway;
 import org.mitre.tdp.boogie.CONNR5;
 import org.mitre.tdp.boogie.CategoryOrType;
-import org.mitre.tdp.boogie.Course;
+import org.mitre.caasd.commons.Course;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
-import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.PathTerminator;
 import org.mitre.tdp.boogie.Procedure;
 import org.mitre.tdp.boogie.ProcedureType;
@@ -45,10 +44,10 @@ import org.mitre.tdp.boogie.alg.resolve.ElementType;
 class TestGraphicalRouteExpander {
 
   @Test
-  void expandsProcedureLegsWithTheirResolvedCourses() {
+  void expandsProcedureLegsWithTheirTrueCourses() {
     Fix first = fix("WAYONE", 39.85, -104.55);
     Fix last = fix("WAYTWO", 39.85, -104.45);
-    Course course = Course.magnetic(81.0).withMagneticVariation(MagneticVariation.ofDegrees(9.0));
+    Course course = Course.ofDegrees(90.0);
     var transition = Transition.builder().transitionIdentifier("ALL").transitionType(TransitionType.COMMON)
         .legs(List.of(Leg.cfBuilder(first, 10, course).build(), Leg.tfBuilder(last, 20).build())).build();
     var sid = Procedure.builder().procedureIdentifier("DESGN1").airportIdentifier("KDEN")
@@ -60,11 +59,7 @@ class TestGraphicalRouteExpander {
 
     assertEquals(List.of("KDEN", "WAYONE", "WAYTWO"), expanded.legs().stream()
         .map(leg -> leg.associatedFix().orElseThrow().fixIdentifier()).toList());
-    Course expandedCourse = expanded.legs().get(1).outboundCourse().orElseThrow();
-    assertAll(
-        () -> assertEquals(81.0, expandedCourse.magneticDegrees().orElseThrow()),
-        () -> assertEquals(90.0, expandedCourse.trueDegrees().orElseThrow())
-    );
+    assertEquals(course, expanded.legs().get(1).outboundCourse().orElseThrow());
   }
 
   @Test

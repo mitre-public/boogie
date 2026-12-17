@@ -4,6 +4,7 @@ import static org.apache.commons.math3.util.FastMath.abs;
 import static org.mitre.caasd.commons.Spherical.angleDifference;
 import static org.mitre.tdp.boogie.conformance.alg.assign.score.MissingRequiredFieldException.supplier;
 
+import org.mitre.caasd.commons.Course;
 import java.util.function.Supplier;
 
 import org.mitre.tdp.boogie.ConformablePoint;
@@ -17,7 +18,6 @@ import org.mitre.tdp.boogie.viterbi.ViterbiFeatureVectorExtractor;
  */
 public final class CaFeatureExtractor implements Supplier<ViterbiFeatureVectorExtractor<ConformablePoint, FlyableLeg>> {
 
-  private static final MagneticVariationResolver MAGNETIC_VARIATION_RESOLVER = MagneticVariationResolver.getInstance();
 
   /**
    * Singleton instance of the extractor for shared use.
@@ -66,8 +66,7 @@ public final class CaFeatureExtractor implements Supplier<ViterbiFeatureVectorEx
    * Returns the degrees off course the point is from the course specified in the CA leg.
    */
   double deriveDegreesOffCourseFeature(ConformablePoint conformablePoint, FlyableLeg flyableLeg) {
-    double outboundCourseTrue = MAGNETIC_VARIATION_RESOLVER
-        .outboundTrueCourse(conformablePoint, flyableLeg)
+    double outboundCourseTrue = flyableLeg.current().outboundCourse().map(Course::inDegrees)
         .orElseThrow(supplier("Outbound Course"));
 
     double pointCourseTrue = conformablePoint.trueCourse().orElseThrow(supplier("True Course"));

@@ -11,6 +11,8 @@ import java.util.function.Function;
 
 import com.google.common.collect.Range;
 
+import org.mitre.caasd.commons.Course;
+
 /**
  * A leg (as would or could be flown by an aircraft) from the perspective of Boogie. This class represents a superset of features
  * relevant to all common leg types (enumerated in the {@link PathTerminator} class).
@@ -148,12 +150,14 @@ public interface Leg {
    */
   int sequenceNumber();
 
-  /** The published inbound course to the associated fix, when the source supplies one separately. */
+  /**
+   * The true inbound course to the associated fix, when the source supplies one separately.
+   * */
   default Optional<Course> inboundCourse() {
     return Optional.empty();
   }
 
-  /** The published outbound course and any resolved true and magnetic values. */
+  /** The true outbound course of the leg; see {@link org.mitre.tdp.boogie.util.TrueCourses} for how published magnetic courses are converted. */
   Optional<Course> outboundCourse();
 
   /**
@@ -162,7 +166,7 @@ public interface Leg {
   Optional<Double> rho();
 
   /**
-   * The published radial from the recommended navaid, with its own north reference and variation.
+   * The true radial from the recommended navaid, converted with the navaid's station declination.
    */
   Optional<Course> theta();
 
@@ -316,9 +320,7 @@ public interface Leg {
       this.inboundCourse = builder.inboundCourse;
       this.outboundCourse = builder.outboundCourse;
       this.rho = builder.rho;
-      this.theta = ofNullable(builder.theta)
-          .map(radial -> radial.magneticVariation().isPresent() ? radial : radial.withMagneticVariationFrom(recommendedNavaid))
-          .orElse(null);
+      this.theta = builder.theta;
       this.rnp = builder.rnp;
       this.routeDistance = builder.routeDistance;
       this.holdTime = builder.holdTime;

@@ -1,5 +1,8 @@
 package org.mitre.boogie.xml.assemble;
 
+import org.mitre.tdp.boogie.util.UnresolvedCourseException;
+import org.mitre.tdp.boogie.MagneticVariation;
+import java.util.Optional;
 import java.util.List;
 import javax.annotation.Nullable;
 
@@ -7,9 +10,10 @@ import org.mitre.tdp.boogie.Airway;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.PathTerminator;
-import org.mitre.tdp.boogie.Course;
+import org.mitre.caasd.commons.Course;
 import org.mitre.boogie.xml.model.ArincAirway;
 import org.mitre.boogie.xml.model.ArincAirwayLeg;
+import org.mitre.tdp.boogie.util.TrueCourses;
 
 /**
  * Strategy class for generating user-defined records from XML airway information. Used with {@link AirwayAssembler}.
@@ -55,17 +59,23 @@ public interface AirwayAssemblyStrategy<A, F, L> {
       return Leg.builder(PathTerminator.TF, (int) leg.sequenceNumber())
           .associatedFix(associatedFix)
           .recommendedNavaid(recommendedNavaid)
-          .inboundCourse(leg.inboundCourseValue().map(value -> referencedCourse(value, leg.inboundCourseIsTrue().orElse(false), associatedFix)).orElse(null))
-          .outboundCourse(leg.outboundCourseValue().map(value -> referencedCourse(value, leg.outboundCourseIsTrue().orElse(false), associatedFix)).orElse(null))
-          .theta(leg.theta().map(Course::magnetic).orElse(null))
+          // Airway courses are coded with the associated fix's variation; theta is a radial of the recommended navaid.
+          .inboundCourse(leg.inboundCourseValue().map(value -> toTrue(leg, value, leg.inboundCourseIsTrue().orElse(false), associatedFix)).orElse(null))
+          .outboundCourse(leg.outboundCourseValue().map(value -> toTrue(leg, value, leg.outboundCourseIsTrue().orElse(false), associatedFix)).orElse(null))
+          .theta(leg.theta().map(value -> TrueCourses.fromMagnetic(value, variation(leg, recommendedNavaid, "recommended navaid"))).orElse(null))
           .rho(leg.rho().orElse(null))
           .rnp(leg.rnp().orElse(null))
           .routeDistance(leg.routeDistanceFrom().orElse(null))
           .build();
     }
 
-    private Course referencedCourse(double value, boolean isTrue, @Nullable Fix associatedFix) {
-      return Course.of(value, CourseReferences.fromTrueFlag(isTrue)).withMagneticVariationFrom(associatedFix);
+    private static Course toTrue(ArincAirwayLeg leg, double value, boolean isTrue, @Nullable Fix associatedFix) {
+      return isTrue ? TrueCourses.ofDegrees(value) : TrueCourses.fromMagnetic(value, variation(leg, associatedFix, "associated fix"));
+    }
+
+    private static MagneticVariation variation(ArincAirwayLeg leg, @Nullable Fix fix, String role) {
+      return Optional.ofNullable(fix).flatMap(Fix::magneticVariation).orElseThrow(() -> new UnresolvedCourseException(
+          String.format("No magnetic variation for airway leg %d: its %s did not resolve.", leg.sequenceNumber(), role)));
     }
   }
 }

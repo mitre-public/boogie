@@ -1,10 +1,11 @@
 package org.mitre.tdp.boogie.arinc.v18;
 
+import org.mitre.tdp.boogie.arinc.model.ArincCourse;
+
 import java.time.Duration;
 import java.util.Optional;
 import java.util.function.Function;
 
-import org.mitre.tdp.boogie.arinc.ArincCourses;
 import org.mitre.tdp.boogie.arinc.ArincRecord;
 import org.mitre.tdp.boogie.arinc.model.ArincHoldingPattern;
 
@@ -52,7 +53,7 @@ public final class HoldingPatternBuilder implements Function<ArincRecord, ArincH
         .fixSectionCode(arincRecord.requiredField("fixSectionCode"))
         .fixSubsectionCode(fixSubsectionCode.orElse(null))
         .continuationRecordNumber(continuationRecordNumber.orElse(null))
-        .inboundHoldingCourse(ArincCourses.parse(arincRecord, "inboundHoldingCourse").orElseThrow())
+        .inboundHoldingCourse(ArincCourse.parse(arincRecord, "inboundHoldingCourse").orElseThrow())
         .turnDirection(arincRecord.requiredField("turnDirection"))
         .legTime(legDuration.orElse(null))
         .legLength(legLength.orElse(null))

@@ -1,5 +1,8 @@
 package org.mitre.tdp.boogie.arinc.assemble;
 
+import org.slf4j.LoggerFactory;
+import org.slf4j.Logger;
+import org.mitre.tdp.boogie.util.SkipOnFailure;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -40,6 +43,8 @@ public interface RestrictiveAirspaceAssembler<AIRSPACE> {
 
   final class Standard<AIRSPACE, SEQUENCE> implements RestrictiveAirspaceAssembler<AIRSPACE> {
 
+    private static final Logger LOG = LoggerFactory.getLogger(RestrictiveAirspaceAssembler.class);
+
     private static final Comparator<ArincRestrictiveAirspaceLeg> LEG_ORDER = Comparator
         .comparingInt(ArincRestrictiveAirspaceLeg::sequenceNumber)
         .thenComparing(leg -> leg.continuationRecordNumber().orElse("0"));
@@ -59,7 +64,7 @@ public interface RestrictiveAirspaceAssembler<AIRSPACE> {
           ))
           .values().stream()
           .map(Standard::sortInPlace)
-          .map(this::toAirspace);
+          .flatMap(SkipOnFailure.of(LOG, "restrictive airspace", group -> RestrictiveAirspaceKey.from(group.get(0)), this::toAirspace));
     }
 
     private static List<ArincRestrictiveAirspaceLeg> sortInPlace(List<ArincRestrictiveAirspaceLeg> legs) {

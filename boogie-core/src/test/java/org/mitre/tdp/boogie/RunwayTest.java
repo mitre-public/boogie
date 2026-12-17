@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.mitre.caasd.commons.Course;
 import org.mitre.caasd.commons.Distance;
 import org.mitre.caasd.commons.LatLong;
 
@@ -32,7 +33,7 @@ class RunwayTest {
         .runwayIdentifier("RW27L")
         .origin(LatLong.of(0., 0.))
         .length(Distance.ofFeet(10000))
-        .course(Course.ofTrueAndMagnetic(270, 267))
+        .course(Course.ofDegrees(270))
         .originElevation(Distance.ofFeet(100))
         .build();
 
@@ -81,7 +82,7 @@ class RunwayTest {
         .runwayIdentifier("RW")
         .origin(LatLong.of(0., 0.))
         .length(Distance.ofFeet(10))
-        .course(Course.trueCourse(10))
+        .course(Course.ofDegrees(10))
         .originElevation(Distance.ofFeet(100))
         .build();
   }

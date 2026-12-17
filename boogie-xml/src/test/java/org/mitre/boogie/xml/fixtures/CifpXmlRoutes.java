@@ -594,7 +594,7 @@ final class CifpXmlRoutes {
     return new BigDecimal(Float.toString(value.floatValue()));
   }
 
-  private static Course referencedCourse(org.mitre.tdp.boogie.Course source) {
+  private static Course referencedCourse(org.mitre.tdp.boogie.arinc.model.ArincCourse source) {
     Course target = new Course();
     target.setCourseValue(BigDecimal.valueOf(source.degrees()));
     target.setIsTrue(source.reference() == org.mitre.tdp.boogie.CourseReference.TRUE);

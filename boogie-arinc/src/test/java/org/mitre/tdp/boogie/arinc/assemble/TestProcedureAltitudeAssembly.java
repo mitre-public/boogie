@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.mitre.tdp.boogie.Fix;
+import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.Msa;
 import org.mitre.tdp.boogie.PathTerminator;
 import org.mitre.tdp.boogie.Procedure;
@@ -15,10 +16,13 @@ import org.mitre.tdp.boogie.arinc.ArincRecordParser;
 import org.mitre.tdp.boogie.arinc.ArincVersion;
 import org.mitre.tdp.boogie.arinc.database.ArincDatabaseFactory;
 import org.mitre.tdp.boogie.arinc.database.ArincProcedureAltitudeDatabase;
+import org.mitre.tdp.boogie.arinc.model.ArincAirport;
 import org.mitre.tdp.boogie.arinc.model.ArincMsa;
 import org.mitre.tdp.boogie.arinc.model.ArincProcedureLeg;
 import org.mitre.tdp.boogie.arinc.model.ArincTaa;
 import org.mitre.tdp.boogie.arinc.v18.ProcedureLegBuilder;
+import org.mitre.tdp.boogie.arinc.v18.field.CustomerAreaCode;
+import org.mitre.tdp.boogie.arinc.v18.field.RecordType;
 import org.mitre.tdp.boogie.arinc.v18.field.SectionCode;
 import org.mitre.tdp.boogie.arinc.v21.field.ProcedureDesignAircraftCategoryOrType;
 
@@ -155,7 +159,7 @@ class TestProcedureAltitudeAssembly {
 
   @Test
   void assemblyAttachesResolvedAltitudesDirectlyToTransitions() {
-    var assembler = ProcedureAssembler.standard(ArincDatabaseFactory.emptyTerminalAreaDatabase(), ArincDatabaseFactory.emptyFixDatabase());
+    var assembler = assembler();
     var legs = List.of(leg().build());
     Procedure missing = assembler.assemble(legs, List.of(), List.of()).findFirst().orElseThrow();
     assertTrue(missing.msas().isEmpty());
@@ -175,7 +179,7 @@ class TestProcedureAltitudeAssembly {
   void altitudesApplyOnlyToReferencingTransitions() {
     ArincMsa msa = msa();
     ArincTaa taa = taa();
-    var assembler = ProcedureAssembler.standard(ArincDatabaseFactory.emptyTerminalAreaDatabase(), ArincDatabaseFactory.emptyFixDatabase());
+    var assembler = assembler();
     Procedure assembled = assembler.assemble(List.of(
         leg().transitionIdentifier("ENTRY").build(),
         leg().transitionIdentifier("ENTRY").sequenceNumber(20).pathTerm(PathTerminator.TF).centerFixIdentifier(null).build(),
@@ -200,7 +204,7 @@ class TestProcedureAltitudeAssembly {
 
   @Test
   void laterLegsDoNotSupplyAltitudeReferences() {
-    var assembler = ProcedureAssembler.standard(ArincDatabaseFactory.emptyTerminalAreaDatabase(), ArincDatabaseFactory.emptyFixDatabase());
+    var assembler = assembler();
     Procedure assembled = assembler.assemble(List.of(
         leg().transitionIdentifier("MSA").centerFixIdentifier(null).build(),
         leg().transitionIdentifier("MSA").sequenceNumber(20).build(),
@@ -216,7 +220,7 @@ class TestProcedureAltitudeAssembly {
   void embeddedMissedApproachRetainsItsOwnAltitudeReference() {
     ArincMsa msa = msa();
     ArincTaa taa = taa();
-    var assembler = ProcedureAssembler.standard(ArincDatabaseFactory.emptyTerminalAreaDatabase(), ArincDatabaseFactory.emptyFixDatabase());
+    var assembler = assembler();
     Procedure assembled = assembler.assemble(List.of(
         leg().build(), taaLeg().sequenceNumber(20).waypointDescription("  M ").build()),
         List.of(msa), List.of(taa)).findFirst().orElseThrow();
@@ -244,7 +248,7 @@ class TestProcedureAltitudeAssembly {
 
           @Override
           public ArincMsa convertTransition(ArincProcedureLeg representative,
-              TransitionType transitionType, List<ArincProcedureLeg> legs, ArincMsa msa, ArincTaa taa) {
+              TransitionType transitionType, List<ArincProcedureLeg> legs, ArincMsa msa, ArincTaa taa, MagneticVariation procedureDesignMagneticVariation, MagneticVariation airportMagneticVariation) {
             assertSame(source, representative);
             assertEquals(List.of(source), legs);
             assertNull(taa);
@@ -252,7 +256,7 @@ class TestProcedureAltitudeAssembly {
           }
 
           @Override
-          public ArincProcedureLeg convertLeg(ArincProcedureLeg leg, Fix associatedFix, Fix recommendedNavaid, Fix centerFix) {
+          public ArincProcedureLeg convertLeg(ArincProcedureLeg leg, Fix associatedFix, Fix recommendedNavaid, Fix centerFix, MagneticVariation procedureDesignMagneticVariation, MagneticVariation airportMagneticVariation) {
             return leg;
           }
         };
@@ -272,6 +276,16 @@ class TestProcedureAltitudeAssembly {
     return procedure.transitions().stream()
         .filter(transition -> transition.transitionIdentifier().filter(identifier::equals).isPresent())
         .findFirst().orElseThrow();
+  }
+
+  /** Magnetic MSA/TAA bearings convert with the owning airport's variation, so the fixtures include the airport. */
+  private static ProcedureAssembler<Procedure> assembler() {
+    ArincAirport airport = new ArincAirport.Builder().recordType(RecordType.S).customerAreaCode(CustomerAreaCode.USA)
+        .sectionCode(SectionCode.P).airportIdentifier("TEST").airportIcaoRegion("K1")
+        .latitude(40.0).longitude(-75.0).magneticVariation(-12.0).fileRecordNumber(1).lastUpdateCycle("2605").build();
+    var terminal = ArincDatabaseFactory.newTerminalAreaDatabase(List.of(airport), List.of(), List.of(), List.of(), List.of(),
+        List.of(), List.of(), List.of(), List.of(), List.of());
+    return ProcedureAssembler.standard(terminal, ArincDatabaseFactory.emptyFixDatabase());
   }
 
   private static ArincProcedureLeg.Builder leg() {

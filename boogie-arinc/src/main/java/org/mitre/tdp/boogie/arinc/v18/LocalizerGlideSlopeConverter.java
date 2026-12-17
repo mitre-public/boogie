@@ -6,8 +6,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-import org.mitre.tdp.boogie.Course;
-import org.mitre.tdp.boogie.arinc.ArincCourses;
+import org.mitre.tdp.boogie.arinc.model.ArincCourse;
 import org.mitre.tdp.boogie.arinc.ArincRecord;
 import org.mitre.tdp.boogie.arinc.model.ArincLocalizerGlideSlope;
 import org.mitre.tdp.boogie.arinc.v18.field.CustomerAreaCode;
@@ -37,7 +36,7 @@ public final class LocalizerGlideSlopeConverter implements Function<ArincRecord,
     Optional<String> continuationRecordNumber = arincRecord.optionalField("continuationRecordNumber");
     Optional<Double> localizerLatitude = arincRecord.optionalField("localizerLatitude");
     Optional<Double> localizerLongitude = arincRecord.optionalField("localizerLongitude");
-    Optional<Course> localizerBearing = ArincCourses.parse(arincRecord, "localizerBearing");
+    Optional<ArincCourse> localizerBearing = ArincCourse.parse(arincRecord, "localizerBearing");
     Optional<Double> glideSlopeLatitude = arincRecord.optionalField("glideSlopeLatitude");
     Optional<Double> glideSlopeLongitude = arincRecord.optionalField("glideSlopeLongitude");
     Optional<Integer> localizerPosition = arincRecord.optionalField("localizerPosition");

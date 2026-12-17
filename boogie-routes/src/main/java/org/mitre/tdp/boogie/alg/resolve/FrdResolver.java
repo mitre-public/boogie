@@ -13,7 +13,6 @@ import java.util.stream.Stream;
 
 import org.mitre.caasd.commons.Distance;
 import org.mitre.caasd.commons.Pair;
-import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.alg.LookupService;
 import org.mitre.tdp.boogie.alg.split.RouteToken;
@@ -37,9 +36,9 @@ final class FrdResolver implements SingleTokenResolver {
 
   private ResolvedToken makeResolved(RouteToken token, Fix fix) {
 
-    Pair<Course, Distance> pair = bearingDistance(token.infrastructureName());
+    Pair<Double, Distance> pair = bearingDistance(token.infrastructureName());
 
-    Fix.FixRadialDistance frd = Fix.fixRadialDistance(fix, pair.first(), pair.second());
+    Fix.FixRadialDistance frd = Fix.fixRadialDistance(token.infrastructureName(), fix, pair.first(), pair.second());
     return isTailoredBefore(token) ? standardFrd(frd) : directToFrd(frd);
   }
 
@@ -47,12 +46,13 @@ final class FrdResolver implements SingleTokenResolver {
     return frd.substring(0, frd.length() - 6);
   }
 
-  static Pair<Course, Distance> bearingDistance(String frd) {
+  /** The magnetic radial and distance encoded in the trailing six characters of an FRD, e.g. {@code 090010}. */
+  static Pair<Double, Distance> bearingDistance(String frd) {
     int n = frd.length();
 
     double crs = parseDouble(frd.substring(n - 6, n - 3));
     double dist = parseDouble(frd.substring(n - 3, n));
 
-    return Pair.of(Course.magnetic(crs), Distance.ofNauticalMiles(dist));
+    return Pair.of(crs, Distance.ofNauticalMiles(dist));
   }
 }

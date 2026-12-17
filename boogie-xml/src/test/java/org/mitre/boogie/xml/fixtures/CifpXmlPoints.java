@@ -530,7 +530,7 @@ final class CifpXmlPoints {
     return target;
   }
 
-  static Bearing bearing(org.mitre.tdp.boogie.Course source) {
+  static Bearing bearing(org.mitre.tdp.boogie.arinc.model.ArincCourse source) {
     Bearing target = bearing(source.degrees());
     target.setIsTrueBearing(source.reference() == org.mitre.tdp.boogie.CourseReference.TRUE);
     return target;

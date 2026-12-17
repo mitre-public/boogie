@@ -7,12 +7,12 @@ import static org.mockito.Mockito.when;
 import java.util.Arrays;
 
 import org.junit.jupiter.api.Test;
+import org.mitre.caasd.commons.Course;
 import org.mitre.caasd.commons.LatLong;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.PathTerminator;
-import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.TurnDirection;
 
 import com.google.common.collect.Range;
@@ -32,7 +32,7 @@ class TestPathTerminatorBasedLegValidator {
   @Test
   void testTrueCourseSatisfiesCourseToAltitudeRequirements() {
     Leg leg = Leg.builder(PathTerminator.CA, 1)
-        .outboundCourse(Course.trueCourse(94.0))
+        .outboundCourse(Course.ofDegrees(94.0))
         .altitudeConstraint(Range.atLeast(1000.0))
         .build();
 
@@ -40,15 +40,15 @@ class TestPathTerminatorBasedLegValidator {
   }
 
   @Test
-  void testReferencedCourseFactorySatisfiesArcToFixRequirements() {
+  void testArcToFixRequirements() {
     Fix fix = Fix.builder()
         .fixIdentifier("FIX")
         .latLong(LatLong.of(0.0, 0.0))
         .magneticVariation(MagneticVariation.ZERO)
         .build();
 
-    Leg leg = Leg.afBuilder(fix, fix, 1, Course.trueCourse(94.0))
-        .theta(Course.magnetic(90.0))
+    Leg leg = Leg.afBuilder(fix, fix, 1, Course.ofDegrees(94.0))
+        .theta(Course.ofDegrees(90.0))
         .rho(5.0)
         .turnDirection(TurnDirection.right())
         .build();

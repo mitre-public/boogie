@@ -9,6 +9,7 @@ import javax.annotation.Nullable;
 
 import org.junit.jupiter.api.Test;
 import org.mitre.tdp.boogie.Fix;
+import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.RequiredNavigationEquipage;
 import org.mitre.tdp.boogie.TransitionType;
 import org.mitre.tdp.boogie.arinc.database.ArincDatabaseFactory;
@@ -101,12 +102,12 @@ class TestProcedureAssemblerRepresentative {
     @Override
     public ArincProcedureLeg convertTransition(
         ArincProcedureLeg representative, TransitionType transitionType, List<ArincProcedureLeg> legs,
-        @Nullable ArincMsa msa, @Nullable ArincTaa taa) {
+        @Nullable ArincMsa msa, @Nullable ArincTaa taa, MagneticVariation procedureDesignMagneticVariation, MagneticVariation airportMagneticVariation) {
       return representative;
     }
 
     @Override
-    public ArincProcedureLeg convertLeg(ArincProcedureLeg leg, Fix associatedFix, Fix recommendedNavaid, Fix centerFix) {
+    public ArincProcedureLeg convertLeg(ArincProcedureLeg leg, Fix associatedFix, Fix recommendedNavaid, Fix centerFix, MagneticVariation procedureDesignMagneticVariation, MagneticVariation airportMagneticVariation) {
       return leg;
     }
   }

@@ -2,6 +2,9 @@ package org.mitre.tdp.boogie.dafif.assemble;
 
 import static java.util.Objects.requireNonNull;
 
+import org.slf4j.LoggerFactory;
+import org.slf4j.Logger;
+import org.mitre.tdp.boogie.util.SkipOnFailure;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -42,6 +45,8 @@ public interface AirwayAssembler<A> {
 
   final class Standard<A, F, L> implements AirwayAssembler<A> {
 
+    private static final Logger LOG = LoggerFactory.getLogger(AirwayAssembler.class);
+
     private final DafifFixDatabase fixDatabase;
     private final FixAssemblyStrategy<F> fixStrategy;
     private final AirwayAssemblyStrategy<A, F, L> airwayStrategy;
@@ -58,7 +63,10 @@ public interface AirwayAssembler<A> {
           .collect(Collectors.groupingBy(seg -> seg.atsIdentifier() + "|" + seg.atsRouteDirection(),
               TreeMap::new, Collectors.toList()));
 
-      return byIdentifierAndDirection.values().stream().flatMap(this::toAirways);
+      return byIdentifierAndDirection.values().stream()
+          .flatMap(SkipOnFailure.of(LOG, "airway", group -> group.get(0).atsIdentifier() + " " + group.get(0).atsRouteDirection(),
+              group -> toAirways(group).toList()))
+          .flatMap(List::stream);
     }
 
     private Stream<A> toAirways(List<DafifAirTrafficSegment> directionSegments) {

@@ -21,6 +21,8 @@ import org.mitre.boogie.xml.model.ArincProcedure;
 import org.mitre.boogie.xml.model.ArincProcedureLeg;
 import org.mitre.boogie.xml.model.ArincRecords;
 import org.mitre.boogie.xml.model.ArincTransition;
+import org.mitre.boogie.xml.util.MagneticVariationResolver;
+import org.mitre.tdp.boogie.util.TrueCourses;
 
 class ProcedureAssemblerTest {
 
@@ -35,10 +37,10 @@ class ProcedureAssemblerTest {
     airport = airport.toBuilder().portInfo(airport.portInfo().toBuilder().magneticTrueIndicator(indicator).build()).build();
     var assembler = ProcedureAssembler.standard(FixDatabaseFactory.standard(ArincRecords.standard()));
     var leg = assembler.assemble(List.of(airport)).findFirst().orElseThrow().transitions().iterator().next().legs().get(0);
-    assertAll(
-        () -> assertEquals(expected, leg.outboundCourse().orElseThrow().reference()),
-        () -> assertEquals(125.0, leg.outboundCourse().orElseThrow().degrees())
-    );
+    var portInfo = airport.portInfo();
+    double truth = expected == CourseReference.TRUE ? 125.0 : TrueCourses.fromMagnetic(125.0,
+        MagneticVariationResolver.INSTANCE.findVariation(portInfo.pointInfo(), portInfo.recordInfo().cycleDate()).orElseThrow()).inDegrees();
+    assertEquals(truth, leg.outboundCourse().orElseThrow().inDegrees(), 1e-9);
   }
 
   @Test

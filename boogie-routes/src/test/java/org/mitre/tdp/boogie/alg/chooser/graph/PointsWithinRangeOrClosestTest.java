@@ -19,7 +19,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mitre.caasd.commons.Distance;
 import org.mitre.caasd.commons.LatLong;
-import org.mitre.tdp.boogie.Course;
+import org.mitre.caasd.commons.Course;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.PathTerminator;
@@ -104,7 +104,7 @@ class PointsWithinRangeOrClosestTest {
 
   @Test
   void missingPositionedLegsAllowTheNextFallback() {
-    Leg noFix = Leg.builder(PathTerminator.VM, 0).outboundCourse(Course.magnetic(0.)).build();
+    Leg noFix = Leg.builder(PathTerminator.VM, 0).outboundCourse(Course.ofDegrees(0.)).build();
     Leg positioned = newLeg("FIX", 0., 0.);
     LinkableToken positionedToken = newResolvedElement(positioned);
     List<LinkedLegs> fallbackLinks = List.of(new LinkedLegs(noFix, positioned, 1.));

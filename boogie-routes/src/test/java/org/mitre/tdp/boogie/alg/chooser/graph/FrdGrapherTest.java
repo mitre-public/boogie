@@ -9,7 +9,6 @@ import java.util.Collection;
 import org.junit.jupiter.api.Test;
 import org.mitre.caasd.commons.Distance;
 import org.mitre.caasd.commons.LatLong;
-import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.PathTerminator;
@@ -60,8 +59,9 @@ class FrdGrapherTest {
         .build();
 
     return Fix.fixRadialDistance(
+        "SHERL000001",
         fix,
-        Course.magnetic(0.),
+        0.,
         Distance.ofNauticalMiles(1.)
     );
   }

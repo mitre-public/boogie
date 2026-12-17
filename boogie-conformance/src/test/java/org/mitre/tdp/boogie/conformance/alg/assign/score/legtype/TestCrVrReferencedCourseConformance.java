@@ -16,11 +16,12 @@ import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.PathTerminator;
-import org.mitre.tdp.boogie.Course;
+import org.mitre.caasd.commons.Course;
 import org.mitre.tdp.boogie.conformance.alg.assign.FlyableLeg;
 import org.mitre.tdp.boogie.conformance.alg.assign.Route;
 import org.mitre.tdp.boogie.conformance.alg.assign.score.StandardLegFeatureExtractor;
 import org.mitre.tdp.boogie.viterbi.ViterbiFeatureVector;
+import org.mitre.tdp.boogie.util.TrueCourses;
 
 class TestCrVrReferencedCourseConformance {
 
@@ -34,19 +35,19 @@ class TestCrVrReferencedCourseConformance {
 
   @Test
   void crThetaUsesNavaidVariationIndependentlyOfOutboundCourseReference() {
-    assertDistances(PathTerminator.CR, Course.trueCourse(TRUE_COURSE));
-    assertDistances(PathTerminator.CR, Course.magnetic(MAGNETIC_THETA));
+    assertDistances(PathTerminator.CR, Course.ofDegrees(TRUE_COURSE));
+    assertDistances(PathTerminator.CR, TrueCourses.fromMagnetic(MAGNETIC_THETA, NAVAID.magneticVariation().orElseThrow()));
   }
 
   @Test
   void vrThetaUsesNavaidVariationIndependentlyOfOutboundCourseReference() {
-    assertDistances(PathTerminator.VR, Course.trueCourse(TRUE_COURSE));
-    assertDistances(PathTerminator.VR, Course.magnetic(MAGNETIC_THETA));
+    assertDistances(PathTerminator.VR, Course.ofDegrees(TRUE_COURSE));
+    assertDistances(PathTerminator.VR, TrueCourses.fromMagnetic(MAGNETIC_THETA, NAVAID.magneticVariation().orElseThrow()));
   }
 
   @Test
   void standardExtractorDispatchesValidVrWithTrueOutboundCourse() {
-    FlyableLeg flyableLeg = flyableLeg(PathTerminator.VR, Course.trueCourse(TRUE_COURSE));
+    FlyableLeg flyableLeg = flyableLeg(PathTerminator.VR, Course.ofDegrees(TRUE_COURSE));
     ConformablePoint point = pointOnTrueRadial();
 
     ViterbiFeatureVector vector = new StandardLegFeatureExtractor()
@@ -71,7 +72,7 @@ class TestCrVrReferencedCourseConformance {
   private FlyableLeg flyableLeg(PathTerminator pathTerminator, Course outboundCourse) {
     Leg leg = Leg.builder(pathTerminator, 1)
         .recommendedNavaid(NAVAID)
-        .theta(Course.magnetic(MAGNETIC_THETA))
+        .theta(TrueCourses.fromMagnetic(MAGNETIC_THETA, NAVAID.magneticVariation().orElseThrow()))
         .outboundCourse(outboundCourse)
         .build();
     Route route = Route.newRoute(List.of(leg), new Object());

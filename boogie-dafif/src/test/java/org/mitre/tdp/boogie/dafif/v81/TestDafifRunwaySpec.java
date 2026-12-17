@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
-import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.Runway;
 import org.mitre.tdp.boogie.dafif.DafifRecord;
 import org.mitre.tdp.boogie.dafif.DafifRecordParser;
@@ -21,6 +20,9 @@ import org.mitre.tdp.boogie.dafif.model.DafifRunway;
 import org.mitre.tdp.boogie.dafif.v81.converter.DafifRunwayConverter;
 import org.mitre.tdp.boogie.dafif.v81.spec.DafifRunwaySpec;
 import org.mitre.tdp.boogie.dafif.v81.validator.DafifRunwayValidator;
+import org.mitre.tdp.boogie.util.TrueCourses;
+import org.mitre.tdp.boogie.MagneticVariation;
+import org.mitre.tdp.boogie.Declinations;
 
 public class TestDafifRunwaySpec {
 
@@ -44,8 +46,9 @@ public class TestDafifRunwaySpec {
     assertAll(
         () -> assertNull(runway.trueHeadingHighEnd()),
         () -> assertNull(runway.trueHeadingLowEnd()),
-        () -> assertEquals(Course.magnetic(114.3), low.course().orElseThrow()),
-        () -> assertEquals(Course.trueCourse(high.origin().courseTo(low.origin()).inDegrees()), high.course().orElseThrow())
+        () -> assertEquals(TrueCourses.fromMagnetic(114.3, MagneticVariation.ofDegrees(Declinations.approx(low.origin().latitude(), low.origin().longitude()))),
+            low.course().orElseThrow(), "No airport: the approximate model at the runway end"),
+        () -> assertEquals(TrueCourses.ofDegrees(high.origin().courseTo(low.origin()).inDegrees()), high.course().orElseThrow())
     );
   }
 

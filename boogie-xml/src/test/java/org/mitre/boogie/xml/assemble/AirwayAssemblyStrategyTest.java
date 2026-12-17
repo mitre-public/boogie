@@ -11,7 +11,6 @@ import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.PathTerminator;
-import org.mitre.tdp.boogie.Course;
 import org.mitre.boogie.xml.model.ArincAirway;
 import org.mitre.boogie.xml.model.ArincAirwayLeg;
 
@@ -69,8 +68,8 @@ class AirwayAssemblyStrategyTest {
         () -> assertEquals(10, result.sequenceNumber()),
         () -> assertEquals("JMACK", result.associatedFix().orElseThrow().fixIdentifier()),
         () -> assertEquals("DTW", result.recommendedNavaid().orElseThrow().fixIdentifier()),
-        () -> assertEquals(90.5, result.outboundCourse().flatMap(Course::magneticDegrees).orElseThrow(), 0.01),
-        () -> assertEquals(45.0, result.theta().flatMap(Course::magneticDegrees).orElseThrow(), 0.01),
+        () -> assertEquals(85.5, result.outboundCourse().orElseThrow().inDegrees(), 0.01, "Magnetic 090.5 with the fix's 5 degrees west"),
+        () -> assertEquals(40.0, result.theta().orElseThrow().inDegrees(), 0.01, "Magnetic 045 with the navaid's 5 degrees west"),
         () -> assertEquals(10.0, result.rho().orElseThrow(), 0.01),
         () -> assertEquals(2.0, result.rnp().orElseThrow(), 0.01),
         () -> assertEquals(25.0, result.routeDistance().orElseThrow(), 0.01)
@@ -99,11 +98,11 @@ class AirwayAssemblyStrategyTest {
       ArincAirwayLeg source = ArincAirwayLeg.builder().sequenceNumber(10)
           .outboundCourseValue(90.0).outboundCourseIsTrue(isTrue)
           .inboundCourseValue(85.0).inboundCourseIsTrue(true).build();
-      var expected = isTrue ? Course.trueCourse(90.0) : Course.magnetic(90.0);
+      double expected = isTrue ? 90.0 : 85.0;
       Leg assembled = STRATEGY.convertLeg(source, fix, null);
       assertAll(
-          () -> assertEquals(expected.withMagneticVariation(MagneticVariation.ofDegrees(-5)), assembled.outboundCourse().orElseThrow()),
-          () -> assertEquals(90.0, assembled.inboundCourse().flatMap(Course::magneticDegrees).orElseThrow())
+          () -> assertEquals(expected, assembled.outboundCourse().orElseThrow().inDegrees(), 1e-9),
+          () -> assertEquals(85.0, assembled.inboundCourse().orElseThrow().inDegrees(), 1e-9, "Published true inbound course")
       );
     }
   }
@@ -119,8 +118,7 @@ class AirwayAssemblyStrategyTest {
     Leg result = STRATEGY.convertLeg(leg, null, null);
 
     assertAll(
-        () -> assertEquals(125., result.outboundCourse().flatMap(Course::trueDegrees).orElseThrow()),
-        () -> assertTrue(result.outboundCourse().flatMap(Course::magneticDegrees).isEmpty())
+        () -> assertEquals(125., result.outboundCourse().orElseThrow().inDegrees(), 1e-9)
     );
   }
 }

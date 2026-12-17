@@ -5,14 +5,14 @@ import static java.util.Optional.ofNullable;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Supplier;
 import javax.annotation.Nullable;
 
 import org.mitre.caasd.commons.Distance;
 import org.mitre.caasd.commons.LatLong;
 import org.mitre.caasd.commons.Pair;
 import org.mitre.tdp.boogie.Airport;
-import org.mitre.tdp.boogie.Course;
+import org.mitre.caasd.commons.Course;
+import org.mitre.tdp.boogie.Declinations;
 import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.Runway;
 import org.mitre.tdp.boogie.dafif.model.DafifAddRunway;
@@ -22,6 +22,7 @@ import org.mitre.tdp.boogie.dafif.model.DafifRunway;
 import org.mitre.tdp.boogie.dafif.utils.DafifMagVars;
 import org.mitre.tdp.boogie.dafif.utils.extractors.AirportReferencePointExtractor;
 import org.mitre.tdp.boogie.dafif.utils.extractors.LandingCoordExtractor;
+import org.mitre.tdp.boogie.util.TrueCourses;
 
 public interface AirportAssemblyStrategy<A, R> {
   A convertAirport(DafifAirport airport, List<R> convertedRunways);
@@ -58,11 +59,11 @@ public interface AirportAssemblyStrategy<A, R> {
     @Override
     public List<Runway> convertRunway(@Nullable DafifAirport airport, DafifRunway runway, DafifAddRunway addRunway, Collection<DafifIls> ils) {
       Pair<LatLong, LatLong> landingThresholds = LandingCoordExtractor.INSTANCE.apply(Pair.of(runway, addRunway));
-      Supplier<Optional<MagneticVariation>> variation = () -> ofNullable(airport).flatMap(this::magneticVariation);
+      MagneticVariation variation = ofNullable(airport).flatMap(this::magneticVariation).orElse(null);
 
       Runway le = Runway.builder()
           .runwayIdentifier(runway.lowEndIdentifier())
-          .course(runwayCourse(runway.lowEndIdentifier(), runway.trueHeadingLowEnd(), runway.lowEndMagneticHeading(),
+          .course(runwayCourse(runway.lowEndIdentifier(), runway.trueHeadingLowEnd(), runway.lowEndMagneticHeading().orElse(null),
               landingThresholds.first(), landingThresholds.second(), variation))
           .length(landingThresholds.first().distanceTo(landingThresholds.second()))
           .origin(landingThresholds.first())
@@ -71,7 +72,7 @@ public interface AirportAssemblyStrategy<A, R> {
 
       Runway he = Runway.builder()
           .runwayIdentifier(runway.highEndIdentifier())
-          .course(runwayCourse(runway.highEndIdentifier(), runway.trueHeadingHighEnd(), runway.highEndMagneticHeading(),
+          .course(runwayCourse(runway.highEndIdentifier(), runway.trueHeadingHighEnd(), runway.highEndMagneticHeading().orElse(null),
               landingThresholds.second(), landingThresholds.first(), variation))
           .length(landingThresholds.second().distanceTo(landingThresholds.first()))
           .origin(landingThresholds.second())
@@ -81,19 +82,21 @@ public interface AirportAssemblyStrategy<A, R> {
       return List.of(le, he);
     }
 
-    private Course runwayCourse(String identifier, @Nullable Double trueHeading, Optional<Double> magneticHeading,
-        LatLong origin, LatLong reciprocal, Supplier<Optional<MagneticVariation>> variation) {
+    private Course runwayCourse(String identifier, @Nullable Double trueHeading, @Nullable Double magneticHeading,
+        LatLong origin, LatLong reciprocal, @Nullable MagneticVariation variation) {
       // DAFIF repeats the true heading in the magnetic field for true-designated runway ends.
       boolean trueIdentifier = identifier.endsWith("T");
-      Optional<Double> publishedTrue = ofNullable(trueHeading).or(() -> trueIdentifier ? magneticHeading : Optional.empty());
-      Optional<Double> publishedMagnetic = trueIdentifier ? Optional.empty() : magneticHeading;
-      if (publishedTrue.isPresent() && publishedMagnetic.isPresent()) {
-        return Course.ofTrueAndMagnetic(publishedTrue.orElseThrow(), publishedMagnetic.orElseThrow());
+      Double publishedTrue = trueHeading != null ? trueHeading : trueIdentifier ? magneticHeading : null;
+      Double publishedMagnetic = trueIdentifier ? null : magneticHeading;
+      // A published true heading wins; a magnetic heading uses the airport's variation, else the approximate model.
+      if (publishedTrue != null) {
+        return TrueCourses.ofDegrees(publishedTrue);
       }
-      Course course = publishedTrue.map(Course::trueCourse)
-          .or(() -> publishedMagnetic.map(Course::magnetic))
-          .orElseGet(() -> Course.trueCourse(origin.courseInDegrees(reciprocal)));
-      return variation.get().map(course::withMagneticVariation).orElse(course);
+      if (publishedMagnetic != null) {
+        return TrueCourses.fromMagnetic(publishedMagnetic, variation != null ? variation
+            : MagneticVariation.ofDegrees(Declinations.approx(origin.latitude(), origin.longitude())));
+      }
+      return TrueCourses.ofDegrees(origin.courseInDegrees(reciprocal));
     }
 
     private Optional<MagneticVariation> magneticVariation(DafifAirport airport) {

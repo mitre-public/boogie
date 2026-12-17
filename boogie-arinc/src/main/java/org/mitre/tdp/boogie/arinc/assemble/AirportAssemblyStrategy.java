@@ -66,7 +66,7 @@ public interface AirportAssemblyStrategy<A, R, P> {
 
     @Override
     public Runway.Standard convertRunway(ArincAirport airport, ArincRunway origin, ArincRunway reciprocal, ArincLocalizerGlideSlope ilsGls1, ArincLocalizerGlideSlope ilsGls2) {
-      return RunwayAssembly.standardRunway(origin, reciprocal, () -> magneticVariation(airport), airport.magneticTrueIndicator().orElse(null));
+      return RunwayAssembly.standardRunway(origin, reciprocal, magneticVariation(airport).orElse(null), airport.magneticTrueIndicator().orElse(null));
     }
 
     @Override

@@ -1,5 +1,8 @@
 package org.mitre.tdp.boogie.arinc.assemble;
 
+import org.slf4j.LoggerFactory;
+import org.slf4j.Logger;
+import org.mitre.tdp.boogie.util.SkipOnFailure;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -24,6 +27,8 @@ public interface FirUirAssembler<AIRSPACE> {
   }
 
   final class Standard<AIRSPACE, SEQUENCE> implements FirUirAssembler<AIRSPACE> {
+
+    private static final Logger LOG = LoggerFactory.getLogger(FirUirAssembler.class);
     private static final Comparator<ArincFirUirLeg> LEG_ORDER = Comparator.comparingInt(ArincFirUirLeg::sequenceNumber);
 
     private final FirUirAssemblyStrategy<AIRSPACE, SEQUENCE> assemblyStrategy;
@@ -37,7 +42,8 @@ public interface FirUirAssembler<AIRSPACE> {
           .collect(Collectors.groupingBy(FirUirKey::from, Collectors.toCollection(ArrayList::new)))
           .values()
           .stream()
-          .flatMap(this::toAirspace);
+          .flatMap(SkipOnFailure.of(LOG, "FIR/UIR", group -> FirUirKey.from(group.get(0)), group -> toAirspace(group).toList()))
+          .flatMap(List::stream);
     }
 
     private Stream<AIRSPACE> toAirspace(List<ArincFirUirLeg> legs) {

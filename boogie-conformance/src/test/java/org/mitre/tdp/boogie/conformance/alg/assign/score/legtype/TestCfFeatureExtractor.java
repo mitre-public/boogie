@@ -16,10 +16,10 @@ import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.PathTerminator;
-import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.conformance.alg.assign.FlyableLeg;
 import org.mitre.tdp.boogie.conformance.alg.assign.Route;
 import org.mitre.tdp.boogie.conformance.alg.assign.score.MissingRequiredFieldException;
+import org.mitre.tdp.boogie.util.TrueCourses;
 
 class TestCfFeatureExtractor {
 
@@ -67,9 +67,9 @@ class TestCfFeatureExtractor {
     when(CF.associatedFix()).thenReturn((Optional) Optional.of(navaid));
     when(CF.pathTerminator()).thenReturn(PathTerminator.CF);
     when(CF.recommendedNavaid()).thenReturn((Optional) Optional.of(navaid));
-    when(CF.outboundCourse()).thenReturn(Optional.of(Course.magnetic(199.4)));
-    when(CF.outboundCourse()).thenReturn(Optional.of(Course.magnetic(199.4)));
-    when(CF.theta()).thenReturn(Optional.of(Course.magnetic(13.7)));
+    when(CF.outboundCourse()).thenReturn(Optional.of(TrueCourses.fromMagnetic(199.4, MagneticVariation.ofDegrees(13.))));
+    when(CF.outboundCourse()).thenReturn(Optional.of(TrueCourses.fromMagnetic(199.4, MagneticVariation.ofDegrees(13.))));
+    when(CF.theta()).thenReturn(Optional.of(TrueCourses.fromMagnetic(13.7, MagneticVariation.ofDegrees(13.))));
     when(CF.rho()).thenReturn(Optional.of(137.2));
     when(CF.routeDistance()).thenReturn(Optional.of(2.7));
 

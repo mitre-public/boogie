@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.mitre.caasd.commons.Course;
 import org.mitre.caasd.commons.Distance;
 import org.mitre.caasd.commons.LatLong;
 
@@ -132,7 +133,7 @@ class HeliportTest {
         .runwayIdentifier("RW09")
         .origin(LatLong.of(0., 0.))
         .length(Distance.ofFeet(1000.))
-        .course(Course.trueCourse(90.))
+        .course(Course.ofDegrees(90.))
         .build();
   }
 

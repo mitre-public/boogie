@@ -5,7 +5,6 @@ import java.util.Objects;
 import java.util.Optional;
 
 import org.mitre.tdp.boogie.CourseReference;
-import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.arinc.v18.field.BoundaryCode;
 import org.mitre.tdp.boogie.arinc.v18.field.ContinuationRecordNumber;
 import org.mitre.tdp.boogie.arinc.v18.field.CruiseTableIndicator;
@@ -146,7 +145,7 @@ public final class ArincAirwayLeg implements ArincModel {
   /**
    * See {@link OutboundMagneticCourse}.
    */
-  private final Course outboundCourse;
+  private final ArincCourse outboundCourse;
   /**
    * See {@link RouteHoldDistanceTime}.
    */
@@ -162,7 +161,7 @@ public final class ArincAirwayLeg implements ArincModel {
   /**
    * See {@link InboundMagneticCourse}.
    */
-  private final Course inboundCourse;
+  private final ArincCourse inboundCourse;
   /**
    * See {@link MinimumAltitude}.
    */
@@ -354,20 +353,20 @@ public final class ArincAirwayLeg implements ArincModel {
     return Optional.ofNullable(rho);
   }
 
-  public Optional<Course> outboundCourse() {
+  public Optional<ArincCourse> outboundCourse() {
     return Optional.ofNullable(outboundCourse);
   }
 
   public Optional<Double> outboundMagneticCourse() {
     return outboundCourse()
         .filter(course -> CourseReference.MAGNETIC.equals(course.reference()))
-        .map(Course::degrees);
+        .map(ArincCourse::degrees);
   }
 
   public Optional<Double> outboundTrueCourse() {
     return outboundCourse()
         .filter(course -> CourseReference.TRUE.equals(course.reference()))
-        .map(Course::degrees);
+        .map(ArincCourse::degrees);
   }
 
   public Optional<String> routeHoldDistanceTime() {
@@ -382,12 +381,12 @@ public final class ArincAirwayLeg implements ArincModel {
     return Optional.ofNullable(routeDistance);
   }
 
-  public Optional<Course> inboundCourse() {
+  public Optional<ArincCourse> inboundCourse() {
     return Optional.ofNullable(inboundCourse);
   }
 
   public Optional<Double> inboundMagneticCourse() {
-    return inboundCourse().flatMap(Course::magneticDegrees);
+    return inboundCourse().flatMap(ArincCourse::magneticDegrees);
   }
 
   public Optional<Double> minAltitude1() {
@@ -612,11 +611,11 @@ public final class ArincAirwayLeg implements ArincModel {
     private Double theta;
     private Double rnp;
     private Double rho;
-    private Course outboundCourse;
+    private ArincCourse outboundCourse;
     private String routeHoldDistanceTime;
     private Duration holdTime;
     private Double routeDistance;
-    private Course inboundCourse;
+    private ArincCourse inboundCourse;
     private Double minAltitude1;
     private Double minAltitude2;
     private Double maxAltitude;
@@ -751,11 +750,11 @@ public final class ArincAirwayLeg implements ArincModel {
     }
 
     public Builder outboundMagneticCourse(Double outboundMagneticCourse) {
-      this.outboundCourse = outboundMagneticCourse == null ? null : Course.magnetic(outboundMagneticCourse);
+      this.outboundCourse = outboundMagneticCourse == null ? null : ArincCourse.magnetic(outboundMagneticCourse);
       return this;
     }
 
-    public Builder outboundCourse(Course outboundCourse) {
+    public Builder outboundCourse(ArincCourse outboundCourse) {
       this.outboundCourse = outboundCourse;
       return this;
     }
@@ -775,13 +774,13 @@ public final class ArincAirwayLeg implements ArincModel {
       return this;
     }
 
-    public Builder inboundCourse(Course inboundCourse) {
+    public Builder inboundCourse(ArincCourse inboundCourse) {
       this.inboundCourse = inboundCourse;
       return this;
     }
 
     public Builder inboundMagneticCourse(Double inboundMagneticCourse) {
-      return inboundCourse(Optional.ofNullable(inboundMagneticCourse).map(Course::magnetic).orElse(null));
+      return inboundCourse(Optional.ofNullable(inboundMagneticCourse).map(ArincCourse::magnetic).orElse(null));
     }
 
     public Builder minAltitude1(Double minAltitude1) {

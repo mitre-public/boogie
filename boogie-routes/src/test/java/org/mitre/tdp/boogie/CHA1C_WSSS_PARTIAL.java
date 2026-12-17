@@ -1,5 +1,6 @@
 package org.mitre.tdp.boogie;
 
+import org.mitre.caasd.commons.Course;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
@@ -68,8 +69,8 @@ public class CHA1C_WSSS_PARTIAL implements Procedure{
 
   private static Transition RW02() {
     Range<Double> alt = Range.atLeast(422.0);
-    Leg VA = Leg.builder(PathTerminator.VA, 0).outboundCourse(Course.magnetic(230.0)).altitudeConstraint(alt).build();
-    Leg VM = Leg.builder(PathTerminator.VM, 1).outboundCourse(Course.magnetic(230.0)).build();
+    Leg VA = Leg.builder(PathTerminator.VA, 0).outboundCourse(Course.ofDegrees(230.0)).altitudeConstraint(alt).build();
+    Leg VM = Leg.builder(PathTerminator.VM, 1).outboundCourse(Course.ofDegrees(230.0)).build();
     List<Leg> legs = List.of(VA, VM);
     return Transition.builder()
         .legs(legs)
@@ -82,9 +83,9 @@ public class CHA1C_WSSS_PARTIAL implements Procedure{
   private static Transition RW03() {
     Range<Double> alt = Range.atLeast(422.0);
     Fix wsss = Fix.builder().fixIdentifier("WSSS").latLong(LatLong.of(1.35019, 103.994003)).build();//not realistic but ok for expansion
-    Leg VA = Leg.builder(PathTerminator.VA, 0).outboundCourse(Course.magnetic(230.0)).altitudeConstraint(alt).build();
+    Leg VA = Leg.builder(PathTerminator.VA, 0).outboundCourse(Course.ofDegrees(230.0)).altitudeConstraint(alt).build();
     Leg FM = Leg.builder(PathTerminator.FM, 1)
-        .outboundCourse(Course.magnetic(230.0))
+        .outboundCourse(Course.ofDegrees(230.0))
         .associatedFix(wsss)
         .build();
     List<Leg> legs = List.of(VA, FM);

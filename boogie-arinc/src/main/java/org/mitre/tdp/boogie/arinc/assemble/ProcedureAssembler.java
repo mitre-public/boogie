@@ -1,14 +1,17 @@
 package org.mitre.tdp.boogie.arinc.assemble;
 
+import org.mitre.tdp.boogie.util.SkipOnFailure;
 import com.google.common.collect.LinkedListMultimap;
 import com.google.common.collect.Multimap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.mitre.caasd.commons.Pair;
 import org.mitre.tdp.boogie.*;
-import org.mitre.tdp.boogie.arinc.ArincCourses;
 import org.mitre.tdp.boogie.arinc.database.ArincFixDatabase;
 import org.mitre.tdp.boogie.arinc.database.ArincProcedureAltitudeDatabase;
 import org.mitre.tdp.boogie.arinc.database.ArincTerminalAreaDatabase;
 import org.mitre.tdp.boogie.arinc.model.ArincAirport;
+import org.mitre.tdp.boogie.arinc.model.ArincCourse;
 import org.mitre.tdp.boogie.arinc.model.ArincHeliport;
 import org.mitre.tdp.boogie.arinc.model.ArincMsa;
 import org.mitre.tdp.boogie.arinc.model.ArincProcedureDesignVariation;
@@ -24,6 +27,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import javax.annotation.Nullable;
 
 import static java.util.Objects.requireNonNull;
 import static org.mitre.caasd.commons.util.Partitioners.splitOnPairwiseChange;
@@ -66,6 +70,8 @@ public interface ProcedureAssembler<P> {
 
   final class Standard<P, T, L, F> implements ProcedureAssembler<P> {
 
+    private static final Logger LOG = LoggerFactory.getLogger(ProcedureAssembler.class);
+
 
     private static final ArincTransitionTypeClassifier transitionTypeClassifier = new ArincTransitionTypeClassifier();
     private static final ArincRequiredEquipageClassifier requiredEquipageClassifier = new ArincRequiredEquipageClassifier();
@@ -89,7 +95,9 @@ public interface ProcedureAssembler<P> {
     @Override
     public Stream<P> assemble(Collection<ArincProcedureLeg> legs, Collection<ArincMsa> msas, Collection<ArincTaa> taas) {
       ArincProcedureAltitudeDatabase altitudeDatabase = new ArincProcedureAltitudeDatabase(msas, taas);
-      return procedureGrouper.apply(legs).stream().map(group -> toProcedure(group, altitudeDatabase));
+      return procedureGrouper.apply(legs).stream().flatMap(SkipOnFailure.of(LOG, "procedure",
+          group -> group.get(0).sidStarIdentifier() + " at " + group.get(0).airportIdentifier() + "/" + group.get(0).airportIcaoRegion(),
+          group -> toProcedure(group, altitudeDatabase)));
     }
 
     /**
@@ -126,21 +134,23 @@ public interface ProcedureAssembler<P> {
           .map(transition -> transition.get(0))
           .orElseThrow(IllegalStateException::new);
       RequiredNavigationEquipage equipage = requiredEquipageClassifier.apply(representative);
-      Function<ArincProcedureLeg, L> convertLeg = inflator.forProcedure(representative, designVariations.forProcedure(arincProcedureLegs));
+      Function<ArincProcedureLeg, Optional<Value>> designVariation = designVariations.forProcedure(arincProcedureLegs);
+      Function<ArincProcedureLeg, L> convertLeg = inflator.forProcedure(representative, designVariation);
 
       List<T> transitions = byType.entries().stream()
-          .map(entry -> toTransition(entry.getKey(), entry.getValue(), altitudeDatabase, convertLeg))
+          .map(entry -> toTransition(entry.getKey(), entry.getValue(), altitudeDatabase, convertLeg, designVariation))
           .collect(Collectors.toList());
 
       return strategy.convertProcedure(representative, equipage, transitions);
     }
 
     private T toTransition(TransitionType type, List<ArincProcedureLeg> legs, ArincProcedureAltitudeDatabase altitudeDatabase,
-        Function<ArincProcedureLeg, L> convertLeg) {
+        Function<ArincProcedureLeg, L> convertLeg, Function<ArincProcedureLeg, Optional<Value>> designVariation) {
       ArincProcedureLeg representative = legs.get(0);
 
       return strategy.convertTransition(representative, type, legs.stream().map(convertLeg).collect(Collectors.toList()),
-          altitudeDatabase.msaFor(representative).orElse(null), altitudeDatabase.taaFor(representative).orElse(null));
+          altitudeDatabase.msaFor(representative).orElse(null), altitudeDatabase.taaFor(representative).orElse(null),
+          designVariation.apply(representative).map(Value::variation).orElse(null), inflator.airportVariation(representative));
     }
 
     /**
@@ -178,17 +188,39 @@ public interface ProcedureAssembler<P> {
           Function<ArincProcedureLeg, Optional<Value>> designVariation) {
         // Procedure groups share an airport identifier and region. Preserve section-specific lookup for mixed P/H groups.
         CourseReference defaultReference = defaultReference(representative);
-        return leg -> apply(leg, leg.sectionCode() == representative.sectionCode() ? defaultReference : defaultReference(leg),
-            designVariation.apply(leg));
+        return leg -> apply(leg, leg.sectionCode() == representative.sectionCode() ? defaultReference : defaultReference(leg), designVariation.apply(leg).orElse(null));
       }
 
-      private L apply(ArincProcedureLeg arincProcedureLeg, CourseReference defaultReference, Optional<Value> designVariation) {
+      private L apply(ArincProcedureLeg arincProcedureLeg, CourseReference defaultReference, @Nullable Value designVariation) {
         Optional<F> associatedFix = associatedFix(arincProcedureLeg);
         Optional<F> recommendedNavaid = recommendedNavaid(arincProcedureLeg);
         Optional<F> centerFix = centerFix(arincProcedureLeg);
 
         return strategy.convertLeg(withCourseReference(arincProcedureLeg, defaultReference, designVariation),
-            associatedFix.orElse(null), recommendedNavaid.orElse(null), centerFix.orElse(null));
+            associatedFix.orElse(null), recommendedNavaid.orElse(null), centerFix.orElse(null),
+            designVariation == null ? null : designVariation.variation(), airportVariation(arincProcedureLeg));
+      }
+
+      /**
+       * The owning airport's (or heliport's) variation: published, else modeled at its location and cycle date. Null when the
+       * airport record is missing.
+       */
+      @Nullable
+      MagneticVariation airportVariation(ArincProcedureLeg leg) {
+        return leg.sectionCode() == SectionCode.H
+            ? terminalDatabase.heliport(leg.airportIdentifier(), leg.airportIcaoRegion())
+            .map(port -> variation(port.magneticVariation().orElse(null), port.latitude(), port.longitude(), port.cycleDate().orElse(null)))
+            .orElse(null)
+            : terminalDatabase.airport(leg.airportIdentifier(), leg.airportIcaoRegion())
+            .map(port -> variation(port.magneticVariation().orElse(null), port.latitude(), port.longitude(), port.lastUpdateCycle()))
+            .orElse(null);
+      }
+
+      private static MagneticVariation variation(@Nullable Double published, double latitude, double longitude, @Nullable String cycle) {
+        return Optional.ofNullable(published).map(MagneticVariation::ofDegrees)
+            .orElseGet(() -> Optional.ofNullable(cycle).flatMap(AiracCycle::findStartDate)
+                .map(date -> MagneticVariation.from(latitude, longitude, date))
+                .orElseGet(() -> MagneticVariation.ofDegrees(Declinations.approx(latitude, longitude))));
       }
 
       private CourseReference defaultReference(ArincProcedureLeg leg) {
@@ -198,17 +230,16 @@ public interface ProcedureAssembler<P> {
         return reference.flatMap(MagneticTrueIndicator::courseReference).orElse(CourseReference.MAGNETIC);
       }
 
-      private ArincProcedureLeg withCourseReference(ArincProcedureLeg leg, CourseReference defaultReference, Optional<Value> designVariation) {
-        Course course = leg.outboundCourse().orElse(null);
+      /** Applies the airport's (or the design's) north reference to an unmarked outbound course; the degrees are unchanged. */
+      private ArincProcedureLeg withCourseReference(ArincProcedureLeg leg, CourseReference defaultReference, @Nullable Value designVariation) {
+        ArincCourse course = leg.outboundCourse().orElse(null);
         if (course == null) {
           return leg;
         }
-        CourseReference reference = designVariation
-            .map(value -> value.trueNorth() ? CourseReference.TRUE : CourseReference.MAGNETIC)
-            .orElse(defaultReference);
-        Course referenced = ArincCourses.withDefaultReference(course, reference);
-        Course resolvedCourse = designVariation.map(value -> referenced.withMagneticVariation(value.variation())).orElse(referenced);
-        return resolvedCourse == course ? leg : leg.toBuilder().outboundCourse(resolvedCourse).build();
+        CourseReference reference = designVariation == null ? defaultReference
+            : designVariation.trueNorth() ? CourseReference.TRUE : CourseReference.MAGNETIC;
+        ArincCourse referenced = course.withDefaultReference(reference);
+        return referenced == course ? leg : leg.toBuilder().outboundCourse(referenced).build();
       }
 
       Optional<F> associatedFix(ArincProcedureLeg arincProcedureLeg) {

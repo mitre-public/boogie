@@ -3,6 +3,7 @@ package org.mitre.tdp.boogie.conformance.alg.assign.score.legtype;
 import static org.apache.commons.math3.util.FastMath.abs;
 import static org.mitre.tdp.boogie.conformance.alg.assign.score.MissingRequiredFieldException.supplier;
 
+import org.mitre.caasd.commons.Course;
 import java.util.function.Supplier;
 
 import org.mitre.tdp.boogie.ConformablePoint;
@@ -19,7 +20,6 @@ import org.mitre.tdp.boogie.viterbi.ViterbiFeatureVectorExtractor;
  */
 public final class AfFeatureExtractor implements Supplier<ViterbiFeatureVectorExtractor<ConformablePoint, FlyableLeg>> {
 
-  private static final MagneticVariationResolver MAGNETIC_VARIATION_RESOLVER = MagneticVariationResolver.getInstance();
 
   /**
    * Singleton instance of the extractor for shared use.
@@ -59,8 +59,8 @@ public final class AfFeatureExtractor implements Supplier<ViterbiFeatureVectorEx
    */
   double deriveRadialAngleFeature(ConformablePoint conformablePoint, FlyableLeg flyableLeg) {
     Fix navaid = flyableLeg.current().recommendedNavaid().orElseThrow(supplier("Recommended Navaid"));
-    double fixRadialTrue = MAGNETIC_VARIATION_RESOLVER.thetaTrueCourse(conformablePoint, flyableLeg).orElseThrow(supplier("Theta"));
-    double boundaryRadialTrue = MAGNETIC_VARIATION_RESOLVER.outboundTrueCourse(conformablePoint, flyableLeg).orElseThrow(supplier("Outbound Course"));
+    double fixRadialTrue = flyableLeg.current().theta().map(Course::inDegrees).orElseThrow(supplier("Theta"));
+    double boundaryRadialTrue = flyableLeg.current().outboundCourse().map(Course::inDegrees).orElseThrow(supplier("Outbound Course"));
     TurnDirection turnDirection = flyableLeg.current().turnDirection().orElseThrow(supplier("Turn Direction"));
 
     double pointRadialTrue = navaid.courseInDegrees(conformablePoint);

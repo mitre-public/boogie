@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 import org.mitre.tdp.boogie.Fix;
+import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.PathTerminator;
 import org.mitre.tdp.boogie.RequiredNavigationEquipage;
 import org.mitre.tdp.boogie.TransitionType;
@@ -307,12 +308,12 @@ class TestProcedureTransitionCollection {
 
         @Override
         public CapturedTransition convertTransition(ArincProcedureLeg representative, TransitionType type,
-                                                    List<ArincProcedureLeg> legs, ArincMsa msa, ArincTaa taa) {
+                                                    List<ArincProcedureLeg> legs, ArincMsa msa, ArincTaa taa, MagneticVariation procedureDesignMagneticVariation, MagneticVariation airportMagneticVariation) {
           return new CapturedTransition(representative, type, legs);
         }
 
         @Override
-        public ArincProcedureLeg convertLeg(ArincProcedureLeg leg, Fix associatedFix, Fix recommendedNavaid, Fix centerFix) {
+        public ArincProcedureLeg convertLeg(ArincProcedureLeg leg, Fix associatedFix, Fix recommendedNavaid, Fix centerFix, MagneticVariation procedureDesignMagneticVariation, MagneticVariation airportMagneticVariation) {
           return leg;
         }
       };

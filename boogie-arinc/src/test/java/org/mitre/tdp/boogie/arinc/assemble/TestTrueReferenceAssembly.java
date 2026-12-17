@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mitre.caasd.commons.Course;
 import org.mitre.tdp.boogie.*;
 import org.mitre.tdp.boogie.arinc.ArincRecordParser;
 import org.mitre.tdp.boogie.arinc.ArincVersion;
@@ -22,6 +23,12 @@ import org.mitre.tdp.boogie.arinc.database.ArincDatabaseFactory;
 import org.mitre.tdp.boogie.arinc.model.ArincAirport;
 import org.mitre.tdp.boogie.arinc.model.ArincHeliport;
 import org.mitre.tdp.boogie.arinc.model.ArincProcedureLeg;
+import org.mitre.tdp.boogie.arinc.v18.NdbNavaidConverter;
+import org.mitre.tdp.boogie.arinc.v18.NdbNavaidSpec;
+import org.mitre.tdp.boogie.arinc.v18.VhfNavaidConverter;
+import org.mitre.tdp.boogie.arinc.v18.VhfNavaidSpec;
+import org.mitre.tdp.boogie.arinc.model.ArincNdbNavaid;
+import org.mitre.tdp.boogie.arinc.model.ArincVhfNavaid;
 import org.mitre.tdp.boogie.arinc.v18.AirportConverter;
 import org.mitre.tdp.boogie.arinc.v18.AirportSpec;
 import org.mitre.tdp.boogie.arinc.v18.ProcedureLegConverter;
@@ -30,8 +37,15 @@ import org.mitre.tdp.boogie.arinc.v18.field.MagneticTrueIndicator;
 import org.mitre.tdp.boogie.arinc.v18.field.SectionCode;
 import org.mitre.tdp.boogie.arinc.v18.field.RecordType;
 import org.mitre.tdp.boogie.arinc.v18.field.CustomerAreaCode;
+import org.mitre.tdp.boogie.arinc.model.ArincCourse;
+import org.mitre.tdp.boogie.util.TrueCourses;
+import org.mitre.tdp.boogie.util.UnresolvedCourseException;
 
 class TestTrueReferenceAssembly {
+
+  // The navaids the N15 legs reference, from the same Lido 2605 cycle (record numbers changed). YCB is true-referenced (declination T000).
+  private static final String YCB = "SCAND        YCB   CY011270VDHB N69070342W105102152YCB N69070342W105102152T0000001113  551NARCAMBRIDGE BAY               ND873882605";
+  private static final String YYH = "SCANDB       YYH   CY002900H MW N69322942W093313197                       W0086           WGETALOYOAK                      183002605";
 
   // Complete set of N15 primary legs from the CYYH Lido 2605 fixture.
   private static final List<String> N15 = List.of(
@@ -52,16 +66,19 @@ class TestTrueReferenceAssembly {
     String missed = N15.get(7);
     String differentQualifier = second.substring(0, 118) + "B" + second.substring(119);
 
-    var primaryOnly = assembleV22(List.of(first, second, missed));
-    var withExtensions = assembleV22(List.of(extension(second, "W0080L"), first, second,
+    // CYYH made magnetic (column 86) with a published 5 degrees west (columns 52-56).
+    String magneticAirport = CYYH.substring(0, 51) + "W0050" + CYYH.substring(56, 85) + "M" + CYYH.substring(86);
+
+    var primaryOnly = assembleV22(List.of(magneticAirport, first, second, missed));
+    var withExtensions = assembleV22(List.of(magneticAirport, extension(second, "W0080L"), first, second,
         extension(differentQualifier, "E0990L"), missed, extension(first, "E0120P")));
 
     assertEquals(primaryOnly.keySet(), withExtensions.keySet());
     assertAll(
-        () -> assertTrue(primaryOnly.get(10).outboundCourse().flatMap(Course::trueDegrees).isEmpty()),
-        () -> assertCourse(withExtensions.get(10), CourseReference.MAGNETIC, 350.0, 2.0),
-        () -> assertCourse(withExtensions.get(20), CourseReference.TRUE, 133.0, 125.0),
-        () -> assertCourse(withExtensions.get(60), CourseReference.TRUE, 113.0, 125.0)
+        () -> assertTrueCourse(primaryOnly.get(10), 350.0),  // no design variation: the YCB navaid's (true-referenced) beats the airport's 5W
+        () -> assertTrueCourse(withExtensions.get(10), 2.0),
+        () -> assertTrueCourse(withExtensions.get(20), 125.0),
+        () -> assertTrueCourse(withExtensions.get(60), 125.0)
     );
   }
 
@@ -70,20 +87,17 @@ class TestTrueReferenceAssembly {
     String first = N15.get(0).substring(0, 70) + "3500" + N15.get(0).substring(74);
     var legs = assembleV22(List.of(first, extension(first, "T0000P")));
 
-    assertCourse(legs.get(10), CourseReference.TRUE, 350.0, 350.0);
+    assertTrueCourse(legs.get(10), 350.0);
   }
 
-  private static void assertCourse(Leg leg, CourseReference reference, double magnetic, double truth) {
-    Course course = leg.outboundCourse().orElseThrow();
-    assertAll(
-        () -> assertEquals(reference, course.reference()),
-        () -> assertEquals(magnetic, course.magneticDegrees().orElseThrow()),
-        () -> assertEquals(truth, course.trueDegrees().orElseThrow())
-    );
+  private static void assertTrueCourse(Leg leg, double truth) {
+    assertEquals(truth, leg.outboundCourse().orElseThrow().inDegrees(), 1e-9);
   }
 
   private static Map<Integer, Leg> assembleV22(List<String> rows) {
-    var input = new ByteArrayInputStream(String.join("\n", rows).getBytes(StandardCharsets.US_ASCII));
+    List<String> withNavaids = new java.util.ArrayList<>(List.of(YCB, YYH));
+    withNavaids.addAll(rows);
+    var input = new ByteArrayInputStream(String.join("\n", withNavaids).getBytes(StandardCharsets.US_ASCII));
     var records = OneshotRecordParser.standard(ArincVersion.V22).assembleFrom(input);
     return records.procedures().stream().flatMap(procedure -> procedure.transitions().stream())
         .flatMap(transition -> transition.legs().stream())
@@ -104,38 +118,41 @@ class TestTrueReferenceAssembly {
     assertAll(
         () -> assertEquals(8, legs.size()),
         () -> assertEquals(4, legs.stream().filter(leg -> leg.outboundCourse().isPresent()).count()),
-        () -> assertEquals(1, legs.stream().filter(leg -> leg.outboundCourse().equals(Optional.of(Course.trueCourse(350.0)))).count()),
-        () -> assertEquals(3, legs.stream().filter(leg -> leg.outboundCourse().equals(Optional.of(Course.trueCourse(125.0)))).count()),
-        () -> assertTrue(legs.stream().allMatch(leg -> leg.outboundCourse().flatMap(Course::magneticDegrees).isEmpty())),
+        () -> assertEquals(1, legs.stream().filter(leg -> leg.outboundCourse().equals(Optional.of(Course.ofDegrees(350.0)))).count()),
+        () -> assertEquals(3, legs.stream().filter(leg -> leg.outboundCourse().equals(Optional.of(Course.ofDegrees(125.0)))).count()),
         () -> assertTrue(legs.stream().anyMatch(leg -> leg.pathTerminator() == PathTerminator.PI)),
         () -> assertTrue(legs.stream().anyMatch(leg -> leg.pathTerminator() == PathTerminator.HM))
     );
   }
 
   @ParameterizedTest
-  @CsvSource({"T,3500,TRUE", "M,3500,MAGNETIC", "M,350T,TRUE", "MIXED,3500,MAGNETIC", "MIXED,350T,TRUE"})
-  void appliesAirportReferenceWithoutMutatingSource(String indicator, String course, CourseReference expected) {
+  @CsvSource({"T,3500,350.0", "M,3500,2.0", "M,350T,350.0", "MIXED,3500,2.0", "MIXED,350T,350.0"})
+  void appliesAirportReferenceWithoutMutatingSource(String indicator, String course, double expected) {
     ArincAirport airport = airport().toBuilder()
         .magneticTrueIndicator(indicator.equals("MIXED") ? null : MagneticTrueIndicator.valueOf(indicator))
         .magneticVariation(12.0)
         .build();
     String raw = N15.get(0);
-    ArincProcedureLeg source = parse(raw.substring(0, 70) + course + raw.substring(74));
-    Course original = source.outboundCourse().orElseThrow();
+    // Without its navaid the leg's magnetic course falls back to the airport's variation.
+    ArincProcedureLeg source = withoutNavaid(parse(raw.substring(0, 70) + course + raw.substring(74)));
+    ArincCourse original = source.outboundCourse().orElseThrow();
     Leg result = assemble(List.of(source), List.of(airport), List.of()).get(0);
 
     assertAll(
-        () -> assertEquals(expected, result.outboundCourse().orElseThrow().reference()),
-        () -> assertEquals(350.0, result.outboundCourse().orElseThrow().degrees()),
-        () -> assertEquals(original, source.outboundCourse().orElseThrow()),
-        () -> assertEquals(source.theta(), result.theta().flatMap(Course::magneticDegrees), "Theta retains the recommended navaid's reference")
+        () -> assertEquals(expected, result.outboundCourse().orElseThrow().inDegrees(), 1e-9),
+        () -> assertEquals(original, source.outboundCourse().orElseThrow())
     );
   }
 
   @Test
-  void missingAirportDoesNotInventTrueReference() {
-    ArincProcedureLeg source = parse(N15.get(0)).toBuilder().outboundCourse(Course.magnetic(125.0)).build();
-    assertEquals(source.outboundCourse(), assemble(List.of(source), List.of(), List.of()).get(0).outboundCourse());
+  void missingAirportAndFixesSkipTheProcedure() {
+    ArincProcedureLeg source = withoutNavaid(parse(N15.get(0))).toBuilder().outboundCourse(ArincCourse.magnetic(125.0))
+        .fixIdentifier(null).fixIcaoRegion(null).fixSectionCode(null).fixSubSectionCode(null).build();
+    assertAll(
+        () -> assertThrows(UnresolvedCourseException.class,
+            () -> ProcedureAssemblyStrategy.standard().convertLeg(source, null, null, null, null, null)),
+        () -> assertTrue(assemble(List.of(source), List.of(), List.of()).isEmpty(), "The assembler logs and skips the procedure")
+    );
   }
 
   @Test
@@ -143,14 +160,17 @@ class TestTrueReferenceAssembly {
     ArincAirport trueAirport = airport();
     ArincAirport magneticAirport = trueAirport.toBuilder().airportIcaoRegion("ZZ")
         .magneticTrueIndicator(MagneticTrueIndicator.M).build();
-    ArincProcedureLeg trueLeg = parse(N15.get(0)).toBuilder().outboundCourse(Course.magnetic(125.0)).build();
+    ArincProcedureLeg trueLeg = parse(N15.get(0)).toBuilder().outboundCourse(ArincCourse.magnetic(125.0)).build();
     ArincProcedureLeg magneticLeg = trueLeg.toBuilder().airportIcaoRegion("ZZ")
-        .outboundCourse(Course.magnetic(126.0)).build();
+        .outboundCourse(ArincCourse.magnetic(126.0)).build();
     List<Course> courses = assemble(List.of(trueLeg, magneticLeg), List.of(trueAirport, magneticAirport), List.of())
         .stream().map(leg -> leg.outboundCourse().orElseThrow()).toList();
+    MagneticVariation variation = magneticAirport.magneticVariation().map(MagneticVariation::ofDegrees)
+        .orElseGet(() -> MagneticVariation.from(magneticAirport.latitude(), magneticAirport.longitude(),
+            AiracCycle.startDate(magneticAirport.lastUpdateCycle())));
     assertAll(
         () -> assertEquals(2, courses.size()),
-        () -> assertTrue(courses.containsAll(List.of(Course.trueCourse(125.0), Course.magnetic(126.0))))
+        () -> assertTrue(courses.containsAll(List.of(Course.ofDegrees(125.0), TrueCourses.fromMagnetic(126.0, variation))))
     );
   }
 
@@ -161,33 +181,50 @@ class TestTrueReferenceAssembly {
         .heliportIdentifier("CYYH").heliportIcaoRegion("CY")
         .latitude(69.55).longitude(-93.58).magneticTrueIndicator(MagneticTrueIndicator.T)
         .fileRecordNumber(1).cycleDate("2605").build();
-    ArincProcedureLeg source = parse(N15.get(0)).toBuilder().outboundCourse(Course.magnetic(125.0)).build();
+    ArincProcedureLeg source = withoutNavaid(parse(N15.get(0))).toBuilder().outboundCourse(ArincCourse.magnetic(125.0)).build();
     ArincProcedureLeg helicopterLeg = source.toBuilder().sectionCode(SectionCode.H).build();
+    // The same-named airport is magnetic with 12 degrees east, so the airport leg's course converts with it.
+    ArincAirport airport = airport().toBuilder().magneticTrueIndicator(MagneticTrueIndicator.M).magneticVariation(12.0).build();
+    Course airportCourse = TrueCourses.fromMagnetic(125.0, MagneticVariation.ofDegrees(12.0));
     assertAll(
-        () -> assertEquals(CourseReference.MAGNETIC, assemble(List.of(source), List.of(), List.of(heliport)).get(0).outboundCourse().orElseThrow().reference()),
-        () -> assertEquals(CourseReference.TRUE, assemble(List.of(helicopterLeg), List.of(), List.of(heliport)).get(0).outboundCourse().orElseThrow().reference())
+        () -> assertEquals(Optional.of(airportCourse), assemble(List.of(source), List.of(airport), List.of(heliport)).get(0).outboundCourse()),
+        () -> assertEquals(Optional.of(Course.ofDegrees(125.0)), assemble(List.of(helicopterLeg), List.of(airport), List.of(heliport)).get(0).outboundCourse())
     );
 
     // P and H records may share a procedure group; either section may be encountered first.
     for (List<ArincProcedureLeg> order : List.of(List.of(source, helicopterLeg), List.of(helicopterLeg, source))) {
-      List<Course> courses = assemble(order, List.of(), List.of(heliport)).stream()
-          .map(leg -> leg.outboundCourse().orElseThrow()).toList();
+      List<Optional<Course>> courses = assemble(order, List.of(airport), List.of(heliport)).stream()
+          .map(Leg::outboundCourse).toList();
       assertAll(
           () -> assertEquals(2, courses.size()),
-          () -> assertTrue(courses.containsAll(List.of(Course.magnetic(125.0), Course.trueCourse(125.0))))
+          () -> assertTrue(courses.containsAll(List.of(Optional.of(airportCourse), Optional.of(Course.ofDegrees(125.0)))))
       );
     }
   }
 
   private static List<Leg> assemble(List<ArincProcedureLeg> legs, List<ArincAirport> airports, List<ArincHeliport> heliports) {
     var terminal = ArincDatabaseFactory.newTerminalAreaDatabase(airports, List.of(), List.of(), List.of(), List.of(), List.of(), legs, List.of(), List.of(), heliports);
-    var fixes = ArincDatabaseFactory.newFixDatabase(List.of(), List.of(), List.of(), airports, List.of(), heliports);
+    var fixes = ArincDatabaseFactory.newFixDatabase(List.of(ndb(YYH)), List.of(vhf(YCB)), List.of(), airports, List.of(), heliports);
     return ProcedureAssembler.standard(terminal, fixes).assemble(legs, List.of(), List.of())
         .flatMap(proc -> proc.transitions().stream()).flatMap(transition -> transition.legs().stream()).map(leg -> (Leg) leg).toList();
   }
 
   private static ArincAirport airport() {
     return ArincRecordParser.standard(new AirportSpec()).parse(CYYH).flatMap(new AirportConverter()).orElseThrow();
+  }
+
+  /** The leg without its recommended navaid (and the theta and rho measured from it). */
+  private static ArincProcedureLeg withoutNavaid(ArincProcedureLeg leg) {
+    return leg.toBuilder().recommendedNavaidIdentifier(null).recommendedNavaidIcaoRegion(null).recommendedNavaidSectionCode(null)
+        .recommendedNavaidSubSectionCode(null).theta(null).rho(null).build();
+  }
+
+  private static ArincVhfNavaid vhf(String raw) {
+    return ArincRecordParser.standard(new VhfNavaidSpec()).parse(raw).flatMap(new VhfNavaidConverter()).orElseThrow();
+  }
+
+  private static ArincNdbNavaid ndb(String raw) {
+    return ArincRecordParser.standard(new NdbNavaidSpec()).parse(raw).flatMap(new NdbNavaidConverter()).orElseThrow();
   }
 
   private static ArincProcedureLeg parse(String raw) {

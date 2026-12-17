@@ -1,5 +1,6 @@
 package org.mitre.tdp.boogie.arinc;
 
+import org.mitre.tdp.boogie.util.SkipOnFailure;
 import org.mitre.tdp.boogie.*;
 import org.mitre.tdp.boogie.arinc.assemble.*;
 import org.mitre.tdp.boogie.arinc.database.ArincDatabaseFactory;
@@ -192,13 +193,15 @@ public final class OneshotRecordParser<APT, RWY, FIX, LEG, TRS, AWY, PRC, AIR, A
 
     return Stream.of(waypoints.stream(), ndbs.stream(), vhfs.stream())
         .flatMap(stream -> stream)
-        .map(assembler::assemble)
+        .flatMap(SkipOnFailure.of(LOG, "fix", Object::toString, assembler::assemble))
         .toList();
   }
 
   private Collection<APT> assembleAirports(ArincTerminalAreaDatabase arincTerminalAreaDatabase, Collection<ArincAirport> airports) {
     AirportAssembler<APT> assembler = AirportAssembler.usingStrategy(arincTerminalAreaDatabase, airportStrategy);
-    return airports.stream().map(assembler::assemble).toList();
+    return airports.stream()
+        .flatMap(SkipOnFailure.of(LOG, "airport", airport -> airport.airportIdentifier() + "/" + airport.airportIcaoRegion(), assembler::assemble))
+        .toList();
   }
 
   private Collection<AIR> assembleFirUirs(Collection<ArincFirUirLeg> legs) {
@@ -224,7 +227,9 @@ public final class OneshotRecordParser<APT, RWY, FIX, LEG, TRS, AWY, PRC, AIR, A
 
   private Collection<HPT> assembleHeliports(ArincTerminalAreaDatabase arincTerminalAreaDatabase, Collection<ArincHeliport> heliports) {
     HeliportAssembler<HPT> assembler = HeliportAssembler.usingStrategy(arincTerminalAreaDatabase, heliportStrategy);
-    return heliports.stream().map(assembler::assemble).toList();
+    return heliports.stream()
+        .flatMap(SkipOnFailure.of(LOG, "heliport", heliport -> heliport.heliportIdentifier() + "/" + heliport.heliportIcaoRegion(), assembler::assemble))
+        .toList();
   }
 
   public static final class Builder<APT, RWY, FIX, LEG, TRS, AWY, PRC, AIR, ASEQ, HLPD, HPT> {

@@ -16,8 +16,8 @@ public final class MagneticVariationConverter implements Function<MagVar, Option
 
   private static double ew(String ew) {
     return switch (ew) {
-      case "EAST" -> -1.0;
-      case "WEST" -> 1.0;
+      case "EAST" -> 1.0;
+      case "WEST" -> -1.0;
       default -> throw new IllegalArgumentException("Unknown ew: " + ew);
     };
   }

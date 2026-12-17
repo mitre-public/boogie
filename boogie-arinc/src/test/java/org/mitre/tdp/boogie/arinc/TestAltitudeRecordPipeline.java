@@ -1,6 +1,7 @@
 package org.mitre.tdp.boogie.arinc;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mitre.tdp.boogie.arinc.v18.TestAirportSpec.KJFK;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
@@ -9,15 +10,20 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.mitre.tdp.boogie.Course;
+import org.mitre.caasd.commons.Course;
+import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.Msa;
 import org.mitre.tdp.boogie.Procedure;
 import org.mitre.tdp.boogie.Taa;
 import org.mitre.tdp.boogie.arinc.model.ArincMsa;
 import org.mitre.tdp.boogie.arinc.model.ArincRecordConverterFactory;
 import org.mitre.tdp.boogie.arinc.model.ArincTaa;
+import org.mitre.tdp.boogie.util.TrueCourses;
 
 class TestAltitudeRecordPipeline {
+
+  /** The CRI VOR the fixture leg's theta and rho reference, from FAA CIFP 2610. */
+  private static final String CRI = "SUSAD        CRI   K6011230VDTW N40364489W073534007    N40364490W073534000W0110000040     NARCANARSIE                      250682308";
 
   @ParameterizedTest
   @EnumSource(value = ArincVersion.class, names = "V18_AIRSPACE", mode = EnumSource.Mode.EXCLUDE)
@@ -46,15 +52,16 @@ class TestAltitudeRecordPipeline {
     ArincRecord record = ArincRecordParser.standard(ArincVersion.V18.specs()).parse(raw).orElseThrow();
     var mapped = assertInstanceOf(ArincMsa.class,
         ArincRecordConverterFactory.mapperForVersion(ArincVersion.V18).apply(record).orElseThrow());
-    var output = OneshotRecordParser.standard(ArincVersion.V18).assembleFrom(stream(leg + "\n" + raw));
+    // The airport record supplies the variation for the leg's magnetic theta.
+    var output = OneshotRecordParser.standard(ArincVersion.V18).assembleFrom(stream(KJFK + "\n" + CRI + "\n" + leg + "\n" + raw));
     Procedure procedure = output.procedures().iterator().next();
     Msa.Record<?> msa = assertInstanceOf(Msa.Record.class, procedure.transitions().iterator().next().msa().orElseThrow());
     assertEquals(mapped, msa.datum());
     assertEquals(List.of(msa), procedure.msas());
     assertEquals("RW13R", msa.centerFixIdentifier());
     assertTrue(msa.trueBearings());
-    assertEquals(Course.trueCourse(180), msa.sectors().get(0).sectorBearingBegin());
-    assertEquals(Course.trueCourse(180), msa.sectors().get(0).sectorBearingEnd());
+    assertEquals(Course.ofDegrees(180), msa.sectors().get(0).sectorBearingBegin());
+    assertEquals(Course.ofDegrees(180), msa.sectors().get(0).sectorBearingEnd());
     assertEquals(3000, msa.sectors().get(0).sectorAltitude());
     assertEquals(25, msa.sectors().get(0).sectorRadius());
     assertEquals("V13R", procedure.procedureIdentifier());
@@ -76,7 +83,8 @@ class TestAltitudeRecordPipeline {
 
     StringBuilder leg = new StringBuilder("SUSAP KJFKK6FV13R  V      010ASALTK6EA1E  D    IF CRI K6      22480060        D     03000     18000                 3 DS   154932004");
     put(leg, 107, "IAFIXC    ");
-    var output = OneshotRecordParser.standard(version).assembleFrom(stream(leg + "\n" + raw));
+    // Magnetic TAA bearings convert with the airport's variation (KJFK publishes W013).
+    var output = OneshotRecordParser.standard(version).assembleFrom(stream(KJFK + "\n" + CRI + "\n" + leg + "\n" + raw));
     Procedure procedure = output.procedures().iterator().next();
     Taa.Record<?> taa = assertInstanceOf(Taa.Record.class, procedure.transitions().iterator().next().taa().orElseThrow());
     assertEquals(mapped, taa.datum());
@@ -85,8 +93,9 @@ class TestAltitudeRecordPipeline {
     assertEquals("C", taa.taaSectorIdentifier());
     assertEquals(mapped.sectorBearingWaypointIdentifier(), taa.sectorBearingWaypointIdentifier());
     assertFalse(taa.trueBearings());
-    assertEquals(Course.magnetic(mapped.sectors().get(0).sectorBearingBegin()), taa.sectors().get(0).sectorBearingBegin());
-    assertEquals(Course.magnetic(mapped.sectors().get(0).sectorBearingEnd()), taa.sectors().get(0).sectorBearingEnd());
+    MagneticVariation kjfk = MagneticVariation.ofDegrees(-13.0);
+    assertEquals(TrueCourses.fromMagnetic(mapped.sectors().get(0).sectorBearingBegin(), kjfk), taa.sectors().get(0).sectorBearingBegin());
+    assertEquals(TrueCourses.fromMagnetic(mapped.sectors().get(0).sectorBearingEnd(), kjfk), taa.sectors().get(0).sectorBearingEnd());
     assertEquals(3200, taa.sectors().get(0).sectorAltitude());
     assertFalse(taa.sectors().get(0).procedureTurn());
   }

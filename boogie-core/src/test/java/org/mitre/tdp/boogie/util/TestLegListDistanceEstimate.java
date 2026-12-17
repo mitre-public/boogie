@@ -5,12 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.PathTerminator;
 import org.mitre.tdp.boogie.TurnDirection;
+import org.mitre.caasd.commons.Course;
 import org.mitre.caasd.commons.LatLong;
 
 class TestLegListDistanceEstimate {
@@ -113,8 +113,8 @@ class TestLegListDistanceEstimate {
         .build();
 
     Leg leg1 = Leg.tfBuilder(associatedFix, 1).build();
-    Leg leg2 = Leg.afBuilder(associatedFix, recommendedNavaid, 2, Course.magnetic(90.0))
-        .theta(Course.magnetic(45.0))
+    Leg leg2 = Leg.afBuilder(associatedFix, recommendedNavaid, 2, Course.ofDegrees(80.0))
+        .theta(Course.ofDegrees(35.0))
         .rho(10.0)
         .turnDirection(TurnDirection.right())
         .build();

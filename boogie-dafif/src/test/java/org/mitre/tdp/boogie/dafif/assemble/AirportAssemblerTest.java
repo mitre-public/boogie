@@ -15,8 +15,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mitre.caasd.commons.Distance;
 import org.mitre.tdp.boogie.Airport;
-import org.mitre.tdp.boogie.Course;
-import org.mitre.tdp.boogie.CourseReference;
+import org.mitre.caasd.commons.Course;
 import org.mitre.tdp.boogie.Runway;
 import org.mitre.tdp.boogie.dafif.TestObjects;
 import org.mitre.tdp.boogie.dafif.database.DafifDatabaseFactory;
@@ -71,8 +70,8 @@ public class AirportAssemblerTest {
     Map<String, Runway> runways = airport.runways().stream().collect(Collectors.toMap(Runway::runwayIdentifier, Function.identity()));
 
     assertAll(
-        () -> assertEquals(Course.ofTrueAndMagnetic(104.0, 115.1), runways.get("11").course().orElseThrow()),
-        () -> assertEquals(Course.ofTrueAndMagnetic(284.2, 295.2), runways.get("29").course().orElseThrow())
+        () -> assertEquals(Course.ofDegrees(104.0), runways.get("11").course().orElseThrow()),
+        () -> assertEquals(Course.ofDegrees(284.2), runways.get("29").course().orElseThrow())
     );
   }
 
@@ -94,12 +93,8 @@ public class AirportAssemblerTest {
     Course low = ends.get("11T").course().orElseThrow();
     Course high = ends.get("29").course().orElseThrow();
     assertAll(
-        () -> assertEquals(CourseReference.TRUE, low.reference()),
-        () -> assertEquals(104.0, low.trueDegrees().orElseThrow(), 0.0001),
-        () -> assertEquals(102.0, low.magneticDegrees().orElseThrow(), 0.0001),
-        () -> assertEquals(CourseReference.MAGNETIC, high.reference()),
-        () -> assertEquals(295.0, high.magneticDegrees().orElseThrow(), 0.0001),
-        () -> assertEquals(297.0, high.trueDegrees().orElseThrow(), 0.0001)
+        () -> assertEquals(104.0, low.inDegrees(), 0.0001, "Published true heading"),
+        () -> assertEquals(297.0, high.inDegrees(), 0.0001, "Magnetic 295 with the airport's 2 degrees east")
     );
   }
 }

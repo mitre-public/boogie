@@ -1,7 +1,6 @@
 package org.mitre.tdp.boogie.arinc.v18;
 
-import org.mitre.tdp.boogie.Course;
-import org.mitre.tdp.boogie.arinc.ArincCourses;
+import org.mitre.tdp.boogie.arinc.model.ArincCourse;
 import org.mitre.tdp.boogie.arinc.ArincRecord;
 import org.mitre.tdp.boogie.arinc.model.ArincAirwayLeg;
 import org.mitre.tdp.boogie.arinc.v18.field.CustomerAreaCode;
@@ -31,9 +30,9 @@ public final class AirwayLegBuilder implements Function<ArincRecord, ArincAirway
     Optional<Double> rnp = arincRecord.optionalField("rnp");
     Optional<Double> theta = arincRecord.optionalField("theta");
     Optional<Double> rho = arincRecord.optionalField("rho");
-    Optional<Course> outboundCourse = ArincCourses.parse(arincRecord, "outboundMagneticCourse");
+    Optional<ArincCourse> outboundCourse = ArincCourse.parse(arincRecord, "outboundMagneticCourse");
     Optional<String> routeHoldDistanceTime = arincRecord.optionalField("routeHoldDistanceTime");
-    Optional<Course> inboundCourse = ArincCourses.parse(arincRecord, "inboundMagneticCourse");
+    Optional<ArincCourse> inboundCourse = ArincCourse.parse(arincRecord, "inboundMagneticCourse");
     Optional<Double> minAltitude1 = arincRecord.optionalField("minAltitude1");
     Optional<Double> minAltitude2 = arincRecord.optionalField("minAltitude2");
     Optional<Double> maxAltitude = arincRecord.optionalField("maxAltitude");

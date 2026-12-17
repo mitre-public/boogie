@@ -4,6 +4,7 @@ import static java.util.Objects.requireNonNull;
 import static org.apache.commons.math3.util.FastMath.abs;
 import static org.mitre.tdp.boogie.conformance.alg.assign.score.MissingRequiredFieldException.supplier;
 
+import org.mitre.caasd.commons.Course;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -20,7 +21,6 @@ import org.mitre.tdp.boogie.conformance.alg.assign.FlyableLeg;
  * All distances are calculated in nautical miles (NM) unless otherwise specified.
  */
 public final class LegDistance {
-    private static final MagneticVariationResolver MAGNETIC_VARIATION_RESOLVER = MagneticVariationResolver.getInstance();
     private static final double PROJECTION_DISTANCE = 150.0;
     private static final double PROJECTION_STEP = 0.1;
     private static final int MAX_PROJECTIONS = 1000;
@@ -37,8 +37,7 @@ public final class LegDistance {
     requireNonNull(conformablePoint, "conformablePoint cannot be null");
     requireNonNull(flyableLeg, "flyableLeg cannot be null");
     LatLong current = flyableLeg.current().associatedFix().map(Fix::latLong).orElseThrow(IllegalStateException::new);
-    double trueCourse = MAGNETIC_VARIATION_RESOLVER
-        .outboundTrueCourse(conformablePoint, flyableLeg)
+    double trueCourse = flyableLeg.current().outboundCourse().map(Course::inDegrees)
         .orElseThrow(supplier("Outbound Course"));
     LatLong projection = current.projectOut(trueCourse, PROJECTION_DISTANCE);
     LatLong planeHere = conformablePoint.latLong();
@@ -115,8 +114,7 @@ private static LatLong findFirstNearestPoint(List<LatLong> projections, LatLong 
    */
   public static double nearestToRadial(ConformablePoint conformablePoint, FlyableLeg flyableLeg) {
     LatLong navaid = flyableLeg.current().recommendedNavaid().orElseThrow(supplier("No rec nav?")).latLong();
-    double theta = MAGNETIC_VARIATION_RESOLVER
-        .thetaTrueCourse(conformablePoint, flyableLeg)
+    double theta = flyableLeg.current().theta().map(Course::inDegrees)
         .orElseThrow(supplier("No theta?"));
     double aircraftTrueCrs = conformablePoint.trueCourse().orElseThrow(supplier("True Course"));
 
@@ -141,8 +139,7 @@ private static LatLong findFirstNearestPoint(List<LatLong> projections, LatLong 
    */
   public static double deriveDegreesOffCourse(ConformablePoint conformablePoint, FlyableLeg flyableLeg) {
     double pointCourse = conformablePoint.trueCourse().orElseThrow(supplier("True Course"));
-    double expectedCourse = MAGNETIC_VARIATION_RESOLVER
-        .outboundTrueCourse(conformablePoint, flyableLeg)
+    double expectedCourse = flyableLeg.current().outboundCourse().map(Course::inDegrees)
         .orElseThrow(supplier("Outbound Course"));
 
     return abs(Spherical.angleDifference(expectedCourse, pointCourse));
@@ -156,8 +153,7 @@ private static LatLong findFirstNearestPoint(List<LatLong> projections, LatLong 
    */
   public static double fixOriginatingCrossTrackDistance(ConformablePoint conformablePoint, FlyableLeg leg) {
     LatLong fix = leg.current().associatedFix().map(Fix::latLong).orElseThrow(IllegalStateException::new);
-    double legTrueCourse = MAGNETIC_VARIATION_RESOLVER
-        .outboundTrueCourse(conformablePoint, leg)
+    double legTrueCourse = leg.current().outboundCourse().map(Course::inDegrees)
         .orElseThrow(supplier("Outbound Course"));
     LatLong projection = fix.projectOut(legTrueCourse, PROJECTION_DISTANCE);
     double ctd = Spherical.crossTrackDistanceNM(HasPosition.from(fix), HasPosition.from(projection), HasPosition.from(conformablePoint.latLong()));

@@ -15,7 +15,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.Procedure;
@@ -54,7 +53,7 @@ public class ProcedureAssemblerTest {
         ProcedureAssemblyStrategy.standard(), FixAssemblyStrategy.standard()).assemble(List.of(parent)).findFirst().orElseThrow();
     var legs = procedure.transitions().iterator().next().legs();
     assertAll(
-        () -> assertEquals(341.0, legs.get(0).outboundCourse().flatMap(Course::trueDegrees).orElseThrow()),
+        () -> assertEquals(341.0, legs.get(0).outboundCourse().orElseThrow().inDegrees()),
         () -> assertEquals(210.0, legs.get(0).speedConstraint().upperEndpoint()),
         () -> assertEquals(210.0, legs.get(1).speedConstraint().upperEndpoint())
     );
@@ -132,11 +131,10 @@ public class ProcedureAssemblerTest {
         .build();
 
     Leg leg = ProcedureAssemblyStrategy.<Procedure, Transition, Leg, Fix>standard()
-        .convertLeg(segment, null, null, null);
+        .convertLeg(segment, null, null, null, java.util.List.of(), null, null);
 
     assertAll(
-        () -> assertEquals(125., leg.outboundCourse().flatMap(Course::trueDegrees).orElseThrow()),
-        () -> assertTrue(leg.outboundCourse().flatMap(Course::magneticDegrees).isEmpty())
+        () -> assertEquals(125., leg.outboundCourse().orElseThrow().inDegrees(), 1e-9)
     );
   }
 }

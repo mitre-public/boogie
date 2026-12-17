@@ -5,6 +5,8 @@ import static java.util.Objects.requireNonNull;
 import java.util.List;
 import java.util.Objects;
 
+import org.mitre.caasd.commons.Course;
+
 /**
  * Minimum sector altitudes around a center fix.
  */
@@ -158,7 +160,7 @@ public interface Msa {
   }
 
   /**
-   * Bearings are clockwise in degrees to the center fix; 180/180 denotes a full circle.
+   * Bearings are true, clockwise in degrees to the center fix; equal begin/end bearings denote a full circle.
    * Altitude is feet MSL and radius is nautical miles.
    */
   interface Sector {

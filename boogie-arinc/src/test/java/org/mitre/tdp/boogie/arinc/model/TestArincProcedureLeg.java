@@ -10,7 +10,6 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.mitre.tdp.boogie.PathTerminator;
-import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.arinc.ArincRecordParser;
 import org.mitre.tdp.boogie.arinc.v18.ProcedureLegConverter;
 import org.mitre.tdp.boogie.arinc.v18.ProcedureLegSpec;
@@ -70,7 +69,7 @@ class TestArincProcedureLeg {
         () -> assertFalse(procedureLeg.arcRadius().isPresent()),
         () -> assertEquals(41.1d, procedureLeg.theta().orElseThrow(AssertionError::new), .0001, "Theta"),
         () -> assertEquals(6.6d, procedureLeg.rho().orElseThrow(AssertionError::new), .0001, "Rho"),
-        () -> assertEquals(Course.magnetic(221.3), procedureLeg.outboundCourse().orElseThrow()),
+        () -> assertEquals(ArincCourse.magnetic(221.3), procedureLeg.outboundCourse().orElseThrow()),
         () -> assertEquals(221.3d, procedureLeg.outboundMagneticCourse().orElseThrow(AssertionError::new), .0001, "Outbound Magnetic Course"),
         () -> assertTrue(procedureLeg.outboundTrueCourse().isEmpty()),
         () -> assertEquals("0050", procedureLeg.routeHoldDistanceTime().orElseThrow(AssertionError::new)),
@@ -110,7 +109,7 @@ class TestArincProcedureLeg {
     ArincProcedureLeg rebuilt = procedureLeg.toBuilder().build();
 
     assertAll(
-        () -> assertEquals(Course.trueCourse(350.0), procedureLeg.outboundCourse().orElseThrow()),
+        () -> assertEquals(ArincCourse.trueCourse(350.0), procedureLeg.outboundCourse().orElseThrow()),
         () -> assertTrue(procedureLeg.outboundMagneticCourse().isEmpty()),
         () -> assertEquals(350.0, procedureLeg.outboundTrueCourse().orElseThrow()),
         () -> assertEquals(procedureLeg, rebuilt)

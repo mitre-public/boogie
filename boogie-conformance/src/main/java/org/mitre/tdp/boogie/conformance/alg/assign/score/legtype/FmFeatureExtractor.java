@@ -2,6 +2,7 @@ package org.mitre.tdp.boogie.conformance.alg.assign.score.legtype;
 
 import static org.mitre.tdp.boogie.conformance.alg.assign.score.MissingRequiredFieldException.supplier;
 
+import org.mitre.caasd.commons.Course;
 import java.util.function.Supplier;
 
 import org.apache.commons.math3.util.FastMath;
@@ -16,7 +17,6 @@ import org.mitre.tdp.boogie.viterbi.ViterbiFeatureVectorExtractor;
 
 public final class FmFeatureExtractor implements Supplier<ViterbiFeatureVectorExtractor<ConformablePoint, FlyableLeg>> {
 
-  private static final MagneticVariationResolver MAGNETIC_VARIATION_RESOLVER = MagneticVariationResolver.getInstance();
 
   /**
    * Singleton instance of an extractor for shared use.
@@ -81,8 +81,7 @@ public final class FmFeatureExtractor implements Supplier<ViterbiFeatureVectorEx
    */
   double deriveBeforeTrackDistance(ConformablePoint conformablePoint, FlyableLeg flyableLeg) {
     HasPosition current = flyableLeg.current().associatedFix().map(Fix::latLong).map(HasPosition::from).orElseThrow(supplier("No fix in FM"));
-    double trueCourse = MAGNETIC_VARIATION_RESOLVER
-        .outboundTrueCourse(conformablePoint, flyableLeg)
+    double trueCourse = flyableLeg.current().outboundCourse().map(Course::inDegrees)
         .orElseThrow(supplier("Outbound Course"));
     HasPosition projection = current.projectOut(trueCourse, 25.0);
 

@@ -4,19 +4,16 @@ import static java.util.Optional.ofNullable;
 
 import java.util.Collection;
 import java.util.Optional;
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 import javax.annotation.Nullable;
 
+import org.mitre.caasd.commons.Course;
 import org.mitre.caasd.commons.Distance;
 import org.mitre.caasd.commons.LatLong;
-import org.mitre.tdp.boogie.Course;
-import org.mitre.tdp.boogie.CourseReference;
-import org.mitre.tdp.boogie.MagneticVariation;
-import org.mitre.tdp.boogie.Runway;
-import org.mitre.tdp.boogie.arinc.ArincCourses;
+import org.mitre.tdp.boogie.*;
 import org.mitre.tdp.boogie.arinc.v18.field.MagneticTrueIndicator;
 import org.mitre.tdp.boogie.arinc.model.ArincRunway;
+import org.mitre.tdp.boogie.util.TrueCourses;
 
 /**
  * Shared runway assembly operations used by both airports and heliports.
@@ -37,16 +34,17 @@ final class RunwayAssembly {
             : Stream.of(pair, new RunwayPair(pair.otherEnd(), pair.thisRunway())));
   }
 
-  static Runway.Standard standardRunway(ArincRunway origin, ArincRunway reciprocal, Supplier<Optional<MagneticVariation>> magneticVariation,
+  static Runway.Standard standardRunway(ArincRunway origin, ArincRunway reciprocal, @Nullable MagneticVariation magneticVariation,
       @Nullable MagneticTrueIndicator airportReference) {
     CourseReference defaultReference = ofNullable(airportReference)
         .flatMap(MagneticTrueIndicator::courseReference)
         .orElse(CourseReference.MAGNETIC);
 
+    // A published bearing uses the airport's variation, else the approximate model at the runway end.
     Optional<Course> course = origin.runwayBearing()
-        .map(bearing -> ArincCourses.withDefaultReference(bearing, defaultReference))
-        .or(() -> ofNullable(reciprocal).map(runway -> courseBetween(origin, runway)))
-        .map(bearing -> magneticVariation.get().map(bearing::withMagneticVariation).orElse(bearing));
+        .map(bearing -> bearing.withDefaultReference(defaultReference).toTrue(magneticVariation != null ? magneticVariation
+            : MagneticVariation.ofDegrees(Declinations.declination(origin.latitude(), origin.longitude(), AiracCycle.startDate(origin.lastUpdateCycle())))))
+        .or(() -> ofNullable(reciprocal).map(runway -> courseBetween(origin, runway)));
 
     Optional<Distance> length = origin.runwayLength()
         .map(value -> value - origin.thresholdDisplacementDistance().orElse(0))
@@ -63,8 +61,7 @@ final class RunwayAssembly {
   }
 
   private static Course courseBetween(ArincRunway origin, ArincRunway reciprocal) {
-    double degrees = LatLong.of(origin.latitude(), origin.longitude())
-        .courseInDegrees(LatLong.of(reciprocal.latitude(), reciprocal.longitude()));
-    return Course.trueCourse(degrees);
+    double degrees = LatLong.of(origin.latitude(), origin.longitude()).courseInDegrees(LatLong.of(reciprocal.latitude(), reciprocal.longitude()));
+    return TrueCourses.ofDegrees(degrees);
   }
 }

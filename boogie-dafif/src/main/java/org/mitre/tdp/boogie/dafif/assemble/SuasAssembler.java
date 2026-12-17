@@ -64,6 +64,9 @@ public interface SuasAssembler<A> {
           LOG.warn("Omitting DAFIF special use airspace {}/{}: {}", parent.suasIdentification(),
               parent.sector().orElse(""), exception.getMessage());
           return Stream.empty();
+        } catch (RuntimeException e) {
+          LOG.warn("Skipping DAFIF special use airspace {}/{}: {}", parent.suasIdentification(), parent.sector().orElse(""), e.getMessage(), e);
+          return Stream.empty();
         }
       });
     }

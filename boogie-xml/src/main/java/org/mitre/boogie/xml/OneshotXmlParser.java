@@ -144,6 +144,7 @@ public final class OneshotXmlParser<APT, RWY, FIX, LEG, TRS, AWY, PRC, HLPD, HPT
     unmarshaller
         .apply(inputStream, context)
         .orElseThrow(() -> new RuntimeException("Failed to unmarshal XML or EXI input."));
+    context.finish();
     LOG.debug("Finished streaming XML — all records assembled.");
 
     XmlTerminalAreaDatabase<FIX, RWY, HLPD> terminalAreaDatabase = context.buildTerminalAreaDatabase();

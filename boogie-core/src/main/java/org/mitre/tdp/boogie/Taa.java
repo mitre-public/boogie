@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import org.mitre.caasd.commons.Course;
+
 /**
  * Terminal arrival area altitudes associated with an initial approach fix.
  */
@@ -206,7 +208,7 @@ public interface Taa {
   }
 
   /**
-   * Bearings are in degrees, altitude is feet MSL, and radii are nautical miles.
+   * Bearings are true degrees, altitude is feet MSL, and radii are nautical miles.
    * Radius start/end are ordered inbound towards the TAA waypoint, outer radius first.
    */
   interface Sector {

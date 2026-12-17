@@ -62,6 +62,9 @@ public interface BoundaryAssembler<A> {
           }
           LOG.warn("Omitting DAFIF boundary {}: {}", parent.boundaryIdentification(), exception.getMessage());
           return Stream.empty();
+        } catch (RuntimeException e) {
+          LOG.warn("Skipping DAFIF boundary {}: {}", parent.boundaryIdentification(), e.getMessage(), e);
+          return Stream.empty();
         }
       });
     }

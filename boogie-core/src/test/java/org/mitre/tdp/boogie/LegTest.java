@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Duration;
 
 import org.junit.jupiter.api.Test;
+import org.mitre.caasd.commons.Course;
 import org.mitre.caasd.commons.LatLong;
 
 import com.google.common.collect.Range;
@@ -52,52 +53,27 @@ class LegTest {
   }
 
   @Test
-  void testOutboundCourseReferenceAndToBuilder() {
-    Leg.Standard magnetic = Leg.builder(PathTerminator.CA, 1)
-        .outboundCourse(Course.magnetic(94.0))
-        .build();
-    Leg.Standard truth = Leg.builder(PathTerminator.CA, 1)
-        .outboundCourse(Course.trueCourse(94.0))
+  void testTrueCoursesRoundTripThroughToBuilder() {
+    Leg.Standard leg = Leg.builder(PathTerminator.AF, 1)
+        .outboundCourse(Course.ofDegrees(94.0))
+        .theta(Course.ofDegrees(90.0))
         .build();
 
     assertAll(
-        () -> assertEquals(94.0, magnetic.outboundCourse().flatMap(Course::magneticDegrees).orElseThrow()),
-        () -> assertFalse(magnetic.outboundCourse().flatMap(Course::trueDegrees).isPresent()),
-        () -> assertEquals(Course.magnetic(94.0), magnetic.outboundCourse().orElseThrow()),
-        () -> assertFalse(truth.outboundCourse().flatMap(Course::magneticDegrees).isPresent()),
-        () -> assertEquals(94.0, truth.outboundCourse().flatMap(Course::trueDegrees).orElseThrow()),
-        () -> assertEquals(Course.trueCourse(94.0), truth.outboundCourse().orElseThrow()),
-        () -> assertEquals(truth, truth.toBuilder().build()),
-        () -> assertNotEquals(magnetic, truth)
-    );
-  }
-
-  @Test
-  void testOutboundCourseBuilderSettersReplaceThePreviousReference() {
-    Leg leg = Leg.builder(PathTerminator.CA, 1)
-        .outboundCourse(Course.trueCourse(94.0))
-        .outboundCourse(Course.magnetic(95.0))
-        .build();
-
-    assertAll(
-        () -> assertEquals(Course.magnetic(95.0), leg.outboundCourse().orElseThrow()),
-        () -> assertEquals(95.0, leg.outboundCourse().flatMap(Course::magneticDegrees).orElseThrow()),
-        () -> assertTrue(leg.outboundCourse().flatMap(Course::trueDegrees).isEmpty())
+        () -> assertEquals(Course.ofDegrees(94.0), leg.outboundCourse().orElseThrow()),
+        () -> assertEquals(Course.ofDegrees(90.0), leg.theta().orElseThrow(), "Theta is stored as given, without conversion."),
+        () -> assertEquals(leg, leg.toBuilder().build())
     );
   }
 
   @Test
   void testRecordDelegatesTrueOutboundCourse() {
     Leg.Standard delegate = Leg.builder(PathTerminator.CA, 1)
-        .outboundCourse(Course.trueCourse(94.0))
+        .outboundCourse(Course.ofDegrees(94.0))
         .build();
     Leg.Record<String> record = Leg.record("source", delegate);
 
-    assertAll(
-        () -> assertEquals(delegate.outboundCourse(), record.outboundCourse()),
-        () -> assertEquals(delegate.outboundCourse().flatMap(Course::trueDegrees), record.outboundCourse().flatMap(Course::trueDegrees)),
-        () -> assertTrue(record.outboundCourse().flatMap(Course::magneticDegrees).isEmpty())
-    );
+    assertEquals(delegate.outboundCourse(), record.outboundCourse());
   }
 
   private Leg.Standard testLeg() {
@@ -122,9 +98,9 @@ class LegTest {
         .holdTime(Duration.ofSeconds(10))
         .isFlyOverFix(true)
         .isPublishedHoldingFix(true)
-        .outboundCourse(Course.magnetic(10.))
+        .outboundCourse(Course.ofDegrees(10.))
         .routeDistance(10.)
-        .theta(Course.magnetic(10.))
+        .theta(Course.ofDegrees(10.))
         .routeDistance(10.)
         .arcRadius(15.)
         .build();

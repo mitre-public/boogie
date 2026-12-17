@@ -8,10 +8,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mitre.caasd.commons.LatLong;
-import org.mitre.tdp.boogie.CourseReference;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.MagneticVariation;
-import org.mitre.tdp.boogie.Course;
 import org.mitre.tdp.boogie.dafif.model.DafifAirTrafficSegment;
 
 class AirwayAssemblyStrategyTest {
@@ -25,16 +23,16 @@ class AirwayAssemblyStrategyTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"329.T,329,TRUE", "5.T,5,TRUE", "350.T,350,TRUE", "329.0,329,MAGNETIC"})
-  void preservesPublishedCourseReferences(String course, double expected, CourseReference reference) {
+  @CsvSource({"329.T,329", "5.T,5", "350.T,350", "329.0,344"})
+  void convertsPublishedCoursesWithTheFromFixVariation(String course, double expected) {
     var fix = Fix.builder().fixIdentifier("START").latLong(LatLong.of(40.0, -70.0))
         .magneticVariation(MagneticVariation.ofDegrees(15.0)).build();
     var destination = Fix.builder().fixIdentifier("END").latLong(LatLong.of(41.0, -71.0))
         .magneticVariation(MagneticVariation.ofDegrees(25.0)).build();
     var leg = AirwayAssemblyStrategy.standard().convertLeg(segment().atsRouteOutboundMagneticCourse(course).atsRouteInboundMagneticCourse("90.0").build(), fix, destination);
     assertAll(
-        () -> assertEquals(Course.of(expected, reference).withMagneticVariation(MagneticVariation.ofDegrees(15.0)), leg.outboundCourse().orElseThrow()),
-        () -> assertEquals(115.0, leg.inboundCourse().flatMap(Course::trueDegrees).orElseThrow()),
+        () -> assertEquals(expected, leg.outboundCourse().orElseThrow().inDegrees(), 1e-9),
+        () -> assertEquals(115.0, leg.inboundCourse().orElseThrow().inDegrees(), 1e-9),
         () -> assertEquals(destination, leg.associatedFix().orElseThrow())
     );
   }
@@ -45,7 +43,7 @@ class AirwayAssemblyStrategyTest {
     var gridSegment = segment().atsRouteOutboundMagneticCourse("329.G").build();
     var strategy = AirwayAssemblyStrategy.standard();
     assertAll(
-        () -> assertEquals(329.0, strategy.convertLeg(trueSegment, null).outboundCourse().flatMap(Course::trueDegrees).orElseThrow()),
+        () -> assertEquals(329.0, strategy.convertLeg(trueSegment, null).outboundCourse().orElseThrow().inDegrees()),
         () -> assertTrue(strategy.convertLeg(gridSegment, null).outboundCourse().isEmpty()),
         () -> assertEquals("329.T", trueSegment.atsRouteOutboundMagneticCourse().orElseThrow()),
         () -> assertEquals("329.G", gridSegment.atsRouteOutboundMagneticCourse().orElseThrow()),

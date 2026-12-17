@@ -1,12 +1,14 @@
 package org.mitre.tdp.boogie.dafif.assemble;
 
+import org.mitre.tdp.boogie.util.UnresolvedCourseException;
+import java.util.stream.Stream;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import javax.annotation.Nullable;
 
 import org.mitre.tdp.boogie.CategoryOrType;
-import org.mitre.tdp.boogie.Course;
+import org.mitre.caasd.commons.Course;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.MagneticVariation;
@@ -22,6 +24,7 @@ import org.mitre.tdp.boogie.dafif.model.DafifTerminalParent;
 import org.mitre.tdp.boogie.dafif.model.DafifTerminalSegment;
 import org.mitre.tdp.boogie.dafif.utils.DafifCourses;
 import org.mitre.tdp.boogie.util.StandardizedTransitionName;
+import org.mitre.tdp.boogie.util.TrueCourses;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -68,14 +71,14 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
    * @param associatedFix     the converted associated fix referenced by the leg (there may not be one)
    * @param recommendedNavaid the converted recommended navaid record referenced by the leg (there may not be one)
    * @param centerFix         the converted center fix record referenced by the leg (there may not be one)
+   * @param speedLimits       the resolved procedure-wide speed restrictions for the leg
+   * @param procedureDesignMagneticVariation the parent's procedure design variation (PROC_DSGN_MVAR), when published
+   * @param airportMagneticVariation         the airport's variation of record (else its dynamic variation), when the airport
+   *                                         record is present
    */
-  L convertLeg(DafifTerminalSegment leg, @Nullable F associatedFix, @Nullable F recommendedNavaid, @Nullable F centerFix);
-
-  /** Supplies resolved procedure-wide speed restrictions and variation for legs without a fix. */
-  default L convertLeg(DafifTerminalSegment leg, @Nullable F associatedFix, @Nullable F recommendedNavaid,
-      @Nullable F centerFix, List<ProcedureSpeedLimits.Limit> speedLimits, @Nullable MagneticVariation fallbackVariation) {
-    return convertLeg(leg, associatedFix, recommendedNavaid, centerFix);
-  }
+  L convertLeg(DafifTerminalSegment leg, @Nullable F associatedFix, @Nullable F recommendedNavaid, @Nullable F centerFix,
+      List<ProcedureSpeedLimits.Limit> speedLimits, @Nullable MagneticVariation procedureDesignMagneticVariation,
+      @Nullable MagneticVariation airportMagneticVariation);
 
   static ProcedureAssemblyStrategy<Procedure, Transition, Leg, Fix>  standard() {
     return new Standard();
@@ -130,13 +133,9 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
     }
 
     @Override
-    public Leg convertLeg(DafifTerminalSegment leg, @Nullable Fix associatedFix, @Nullable Fix recommendedNavaid, @Nullable Fix centerFix) {
-      return convertLeg(leg, associatedFix, recommendedNavaid, centerFix, ProcedureSpeedLimits.published(leg), null);
-    }
-
-    @Override
     public Leg convertLeg(DafifTerminalSegment leg, @Nullable Fix associatedFix, @Nullable Fix recommendedNavaid,
-        @Nullable Fix centerFix, List<ProcedureSpeedLimits.Limit> speedLimits, @Nullable MagneticVariation fallbackVariation) {
+        @Nullable Fix centerFix, List<ProcedureSpeedLimits.Limit> speedLimits,
+        @Nullable MagneticVariation procedureDesignMagneticVariation, @Nullable MagneticVariation airportMagneticVariation) {
 
       PathTerminator pathTerminator = Optional.of(leg)
           .map(DafifTerminalSegment::trackDescriptionCode)
@@ -158,17 +157,28 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
       TurnDirection turnDirection = leg.terminalSegmentTurnDirection().map(TurnDirector.INSTANCE).orElse(TurnDirection.either());
 
       Boolean isFlyOverFix = leg.terminalWaypointDescriptionCode2().map(FlyOverIndicator.INSTANCE).orElse(false);
+      // MAG_CRS is magnetic unless it ends in T: it uses the design variation, else the navaid's (NAV1_MVAR), else the
+      // airport's, else the waypoint's (WPT_MVAR).
       Optional<Course> outboundCourse = leg.terminalMagneticCourse().flatMap(DafifCourses::parse)
-          .map(course -> fallbackVariation == null ? course : course.withMagneticVariation(fallbackVariation))
-          .map(course -> pathTerminator == PathTerminator.AF ? course.withMagneticVariationFrom(recommendedNavaid) : course);
+          .map(course -> course.isTrue() ? TrueCourses.ofDegrees(course.degrees())
+              : course.toTrue(courseVariation(leg, procedureDesignMagneticVariation, airportMagneticVariation)));
+      // On RF legs NAV1_BEAR carries the inbound tangential track (it matches the previous leg's course), as ARINC 424 codes
+      // it in the theta columns, so it converts like a course. Elsewhere it is a magnetic bearing from the recommended navaid
+      // and uses that navaid's slave variation (NAV1_MVAR).
+      boolean radiusToFix = pathTerminator == PathTerminator.RF;
+      Optional<Course> inboundCourse = leg.nav1Bearing().filter(bearing -> radiusToFix)
+          .map(track -> TrueCourses.fromMagnetic(track, courseVariation(leg, procedureDesignMagneticVariation, airportMagneticVariation)));
+      Optional<Course> theta = leg.nav1Bearing().filter(bearing -> !radiusToFix)
+          .map(bearing -> TrueCourses.fromMagnetic(bearing, navaidVariation(leg)));
       return Leg.builder(pathTerminator, leg.terminalSequenceNumber())
           .associatedFix(associatedFix)
           .recommendedNavaid(recommendedNavaid)
           .centerFix(centerFix)
           .speedConstraint(speedConstraint)
           .altitudeConstraint(altitudeConstraint)
+          .inboundCourse(inboundCourse.orElse(null))
           .outboundCourse(outboundCourse.orElse(null))
-          .theta(leg.nav1Bearing().map(Course::magnetic).orElse(null))
+          .theta(theta.orElse(null))
           .rho(leg.nav1Distance().orElse(null))
           .rnp(leg.requiredNavPerformance().orElse(null))
           .verticalAngle(leg.verticalNavigationVnav().map(angle -> -angle).orElse(null))
@@ -181,6 +191,28 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
           .isIntermediateOrInitialApproachFix(leg.terminalWaypointDescriptionCode4().map(c -> c.equals("A") || c.equals("B") || c.equals("C") || c.equals("D")).orElse(false))
           .build();
     }
+
+    private static MagneticVariation courseVariation(DafifTerminalSegment leg, @Nullable MagneticVariation procedureDesignMagneticVariation,
+        @Nullable MagneticVariation airportMagneticVariation) {
+      return Stream.of(
+              Optional.ofNullable(procedureDesignMagneticVariation),
+              leg.navaid1MagneticVariation().map(MagneticVariation::ofDegrees),
+              Optional.ofNullable(airportMagneticVariation),
+              leg.waypointMagneticVariation().map(MagneticVariation::ofDegrees))
+          .flatMap(Optional::stream)
+          .findFirst()
+          .orElseThrow(() -> new UnresolvedCourseException(String.format(
+              "No magnetic variation for the course of %s leg %d at %s: no design, navaid, airport, or waypoint variation.",
+              leg.terminalIdentifier(), leg.terminalSequenceNumber(), leg.airportIdentification())));
+    }
+
+    private static MagneticVariation navaidVariation(DafifTerminalSegment leg) {
+      return leg.navaid1MagneticVariation().map(MagneticVariation::ofDegrees)
+          .orElseThrow(() -> new UnresolvedCourseException(String.format(
+              "No magnetic variation for the NAV1 bearing of %s leg %d at %s: NAV1_MVAR is not populated.",
+              leg.terminalIdentifier(), leg.terminalSequenceNumber(), leg.airportIdentification())));
+    }
+
     private static Double parseAltitude(String alt) {
       if (alt.startsWith("FL")) {
         return Double.valueOf(alt.substring(2)) * 100.0;

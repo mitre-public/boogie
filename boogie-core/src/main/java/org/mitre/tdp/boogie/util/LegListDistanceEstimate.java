@@ -4,13 +4,11 @@ import static com.google.common.base.Preconditions.checkNotNull;
 
 import java.util.List;
 import java.util.function.Function;
-import java.util.function.Supplier;
 
+import org.mitre.caasd.commons.Course;
 import org.mitre.caasd.commons.LatLong;
 import org.mitre.caasd.commons.Spherical;
-import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
-import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.TurnDirection;
 
 /**
@@ -52,12 +50,8 @@ public final class LegListDistanceEstimate implements Function<List<Leg>, Double
   }
 
   private static Double afDistance(Leg leg) {
-    Supplier<MagneticVariation> magvar = () -> leg.recommendedNavaid().flatMap(Fix::magneticVariation)
-        .orElseThrow(IllegalStateException::new);
-    Double outboundTrue = leg.outboundCourse()
-        .map(course -> course.trueDegrees(magvar))
-        .orElseThrow(IllegalStateException::new);
-    Double thetaTrue = leg.theta().map(theta -> theta.trueDegrees(magvar)).orElseThrow(IllegalStateException::new);
+    double outboundTrue = leg.outboundCourse().map(Course::inDegrees).orElseThrow(IllegalStateException::new);
+    double thetaTrue = leg.theta().map(Course::inDegrees).orElseThrow(IllegalStateException::new);
     Double rho = leg.rho().orElseThrow(IllegalStateException::new);
     TurnDirection td = leg.turnDirection().orElseThrow();
     Double arcAngle = ArcAngleCalculator.from(outboundTrue, thetaTrue, td);

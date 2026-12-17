@@ -7,6 +7,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 
+import org.mitre.caasd.commons.Course;
 import org.mitre.caasd.commons.Distance;
 import org.mitre.caasd.commons.LatLong;
 
@@ -59,8 +60,7 @@ public interface Runway {
   Optional<Distance> length();
 
   /**
-   * The alignment of this runway end, with true and magnetic degrees when available. A bearing calculated from
-   * the reciprocal runway end uses true north as its reference.
+   * The true alignment of this runway end, either published or calculated from the reciprocal runway end.
    *
    * <p>This field is left optional to support varied types of things which show up as "runways" in various data sources (lakes
    * for seaplane bases in CIFP...). Clients are free to default this behind the interface but the framework can defer decisions
