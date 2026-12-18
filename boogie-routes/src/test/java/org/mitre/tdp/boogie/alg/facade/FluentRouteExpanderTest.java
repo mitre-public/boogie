@@ -16,6 +16,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -194,6 +195,50 @@ class FluentRouteExpanderTest {
         () -> assertEquals(8, expandedProp.legs().size(), "Expanded the prop version with less points"),
         () -> assertEquals(8, expandedC.legs().size(), "Checking the other var")
     );
+  }
+
+  /**
+   * An approach with one final per aircraft category, shaped like Lido's DNPM R04: a helicopter final listed first and a fixed-wing
+   * final. Without a category, a route entering on the fixed-wing side must still reach the airport through the fixed-wing final.
+   * The two runway legs differ (as in real data), so the finals don't share a graph vertex.
+   */
+  @Test
+  void testApproachWithAFinalPerCategoryExpandsWithoutACategory() {
+    Fix bugmu = fix("BUGMU", 9.70, 9.90);
+    Fix omura = fix("OMURA", 9.70, 9.60);
+    Procedure approach = Procedure.builder()
+        .procedureIdentifier("R04")
+        .airportIdentifier("TEST")
+        .procedureType(ProcedureType.APPROACH)
+        .requiredNavigationEquipage(RequiredNavigationEquipage.RNAV)
+        .transitions(List.of(
+            categoryTransition("ALL", TransitionType.COMMON, Set.of(CategoryOrType.CAT_H),
+                MockObjects.IF("ISBEP", 9.80, 9.70, 10), MockObjects.TF("PM100", 9.90, 9.85, 20), MockObjects.TF("RW04", 9.99, 9.99, 30)),
+            categoryTransition("OMURA", TransitionType.APPROACH, Set.of(CategoryOrType.CAT_H),
+                MockObjects.IF("OMURA", 9.70, 9.60), MockObjects.TF("ISBEP", 9.80, 9.70)),
+            categoryTransition("ALL", TransitionType.COMMON, Set.of(CategoryOrType.CAT_A, CategoryOrType.CAT_B, CategoryOrType.CAT_C),
+                MockObjects.IF("BOPGI", 9.80, 9.80, 15), MockObjects.TF("AF600", 9.90, 9.90, 25), MockObjects.TF("RW04", 9.99, 9.99, 35)),
+            categoryTransition("BUGMU", TransitionType.APPROACH, Set.of(CategoryOrType.CAT_A, CategoryOrType.CAT_B, CategoryOrType.CAT_C),
+                MockObjects.IF("BUGMU", 9.70, 9.90), MockObjects.TF("BOPGI", 9.80, 9.80))))
+        .build();
+    FluentRouteExpander expander = newExpander(List.of(bugmu, omura), emptyList(),
+        List.of(MockObjects.airport("TEST", 10.0, 10.0)), List.of(approach));
+    RouteDetails noCategory = RouteDetails.builder().arrivalRunway("RW04").equipagePreference(RequiredNavigationEquipage.RNAV).build();
+
+    List<String> fixedWing = fixes(expander.expand("BUGMU..TEST", noCategory).orElseThrow(AssertionError::new));
+    List<String> helicopter = fixes(expander.expand("OMURA..TEST", noCategory).orElseThrow(AssertionError::new));
+    assertAll(
+        () -> assertEquals(List.of("BUGMU", "BOPGI", "AF600", "RW04", "TEST"), fixedWing, "Fixed-wing entry takes the fixed-wing final"),
+        () -> assertEquals(List.of("OMURA", "ISBEP", "PM100", "RW04", "TEST"), helicopter, "Helicopter entry takes the helicopter final")
+    );
+  }
+
+  private static Transition categoryTransition(String identifier, TransitionType type, Set<CategoryOrType> categories, Leg... legs) {
+    return Transition.builder().transitionIdentifier(identifier).transitionType(type).categoryOrTypes(categories).legs(List.of(legs)).build();
+  }
+
+  private static List<String> fixes(ExpandedRoute route) {
+    return route.legs().stream().map(leg -> leg.associatedFix().map(Fix::fixIdentifier).orElse("-")).toList();
   }
 
   //this is disabled until we get the weights on transitions working better
