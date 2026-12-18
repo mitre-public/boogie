@@ -36,7 +36,7 @@ fun registerJmhTask(name: String, dataset: String?, specSet: String?, resultFile
     mainClass.set("org.openjdk.jmh.Main")
     classpath = jmh.runtimeClasspath
     javaLauncher.set(javaToolchains.launcherFor {
-        languageVersion.set(JavaLanguageVersion.of(17))
+        languageVersion.set(JavaLanguageVersion.of(21))
     })
     workingDir = rootProject.projectDir
 
