@@ -130,6 +130,9 @@ public interface Linker {
    * final-transition exit (the runway/threshold end). Without this down-selection a
    * closest-point link lets the airport tap the approach mid-transition — a feeder fix
    * passing near the field exits the procedure there, truncating the final.
+   *
+   * <p>An approach can have several final transitions, one per aircraft category (e.g. a helicopter final and a fixed-wing
+   * final). Each final's exit links to the airport, so a route reaches the airport through whichever final its entry leads to.
    */
   static Linker approachToAirport(AnyApproach approach, AnyAirport airport) {
     return new ApproachToAirport(approach, airport);
@@ -585,17 +588,21 @@ public interface Linker {
 
     @Override
     public Collection<LinkedLegs> links() {
-      LinkedLegs airportLegs = highlander(airport.graphRepresentation()).orElseThrow();
+      Leg airportLeg = highlander(airport.graphRepresentation()).orElseThrow().source();
 
-      Transition finalApproach = approach.approach().transitions().stream()
+      // One exit (missed approach point or final end point) per final transition.
+      List<Leg> missedApproachPointsOrFeps = approach.approach().transitions().stream()
           .filter(t -> TransitionType.COMMON.equals(t.transitionType()))
-          .findFirst()
-          .orElseThrow(IllegalStateException::new);
-      Leg missedApproachPointOrFep = finalApproach.legs().stream()
-          .reduce((f,s) -> s)
-          .orElseThrow(IllegalStateException::new);
+          .<Leg>flatMap(finalApproach -> finalApproach.legs().stream().reduce((f, s) -> s).stream())
+          .distinct()
+          .toList();
+      if (missedApproachPointsOrFeps.isEmpty()) {
+        throw new IllegalStateException("Approach " + approach.approach().procedureIdentifier() + " has no final approach transition.");
+      }
 
-      return List.of(new LinkedLegs(missedApproachPointOrFep, airportLegs.source(), distanceBetween(Pair.of(missedApproachPointOrFep, airportLegs.source()))));
+      return missedApproachPointsOrFeps.stream()
+          .map(exit -> new LinkedLegs(exit, airportLeg, distanceBetween(Pair.of(exit, airportLeg))))
+          .toList();
     }
   }
 
