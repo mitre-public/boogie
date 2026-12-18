@@ -18,7 +18,7 @@ final class RouteTypeExtractor implements Function<ArincProcedureLeg, ArincRoute
   public ArincRouteType apply(ArincProcedureLeg arincProcedureLeg) {
     requireNonNull(arincProcedureLeg);
     String sectionCode = arincProcedureLeg.sectionCode().name();
-    checkArgument(sectionCode.equals("P") || sectionCode.equals("H"), "Illegal section code for procedure leg: ".concat(arincProcedureLeg.toString()));
+    checkArgument(sectionCode.equals("P") || sectionCode.equals("H"), "Illegal section code for procedure leg: %s", arincProcedureLeg);
 
     String candidate = "P" //this is to simplify the logic to determine the procedure is a certain route type H/P its the same but we have all the logic for P.
         .concat(arincProcedureLeg.subSectionCode().orElseThrow(IllegalStateException::new))

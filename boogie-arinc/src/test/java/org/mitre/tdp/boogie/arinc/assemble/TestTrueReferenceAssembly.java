@@ -64,14 +64,15 @@ class TestTrueReferenceAssembly {
     String first = N15.get(0).substring(0, 70) + "3500" + N15.get(0).substring(74);
     String second = N15.get(1);
     String missed = N15.get(7);
-    String differentQualifier = second.substring(0, 118) + "B" + second.substring(119);
 
     // CYYH made magnetic (column 86) with a published 5 degrees west (columns 52-56).
     String magneticAirport = CYYH.substring(0, 51) + "W0050" + CYYH.substring(56, 85) + "M" + CYYH.substring(86);
 
     var primaryOnly = assembleV22(List.of(magneticAirport, first, second, missed));
-    var withExtensions = assembleV22(List.of(magneticAirport, extension(second, "W0080L"), first, second,
-        extension(differentQualifier, "E0990L"), missed, extension(first, "E0120P")));
+    // Each extension follows its own leg, as in a file. The missed leg's E099 sits after the first leg instead, so it continues
+    // neither and must not apply: an extension joins only the primary it directly follows.
+    var withExtensions = assembleV22(List.of(magneticAirport, first, extension(first, "E0120P"), extension(missed, "E0990L"),
+        second, extension(second, "W0080L"), missed));
 
     assertEquals(primaryOnly.keySet(), withExtensions.keySet());
     assertAll(
@@ -205,7 +206,7 @@ class TestTrueReferenceAssembly {
   private static List<Leg> assemble(List<ArincProcedureLeg> legs, List<ArincAirport> airports, List<ArincHeliport> heliports) {
     var terminal = ArincDatabaseFactory.newTerminalAreaDatabase(airports, List.of(), List.of(), List.of(), List.of(), List.of(), legs, List.of(), List.of(), heliports);
     var fixes = ArincDatabaseFactory.newFixDatabase(List.of(ndb(YYH)), List.of(vhf(YCB)), List.of(), airports, List.of(), heliports);
-    return ProcedureAssembler.standard(terminal, fixes).assemble(legs, List.of(), List.of())
+    return ProcedureAssembler.standard(terminal, fixes).assemble(legs)
         .flatMap(proc -> proc.transitions().stream()).flatMap(transition -> transition.legs().stream()).map(leg -> (Leg) leg).toList();
   }
 

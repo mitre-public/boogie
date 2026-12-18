@@ -81,11 +81,12 @@ class TestCifpProcedureAssemblerIntegration {
         arincTerminalAreaDatabase,
         arincFixDatabase,
         FixAssemblyStrategy.caching(FixAssemblyStrategy.standard()),
-        ProcedureAssemblyStrategy.standard()
+        ProcedureAssemblyStrategy.standard(),
+        EmbeddedCifpFile.instance().arincMsas(),
+        EmbeddedCifpFile.instance().arincTaas()
     );
 
-    proceduresByAirport = assembler.assemble(EmbeddedCifpFile.instance().arincProcedureLegs(),
-        EmbeddedCifpFile.instance().arincMsas(), EmbeddedCifpFile.instance().arincTaas()).collect(Collectors.groupingBy(Procedure::airportIdentifier));
+    proceduresByAirport = assembler.assemble(EmbeddedCifpFile.instance().arincProcedureLegs()).collect(Collectors.groupingBy(Procedure::airportIdentifier));
     controlledAirspaceAssembler = ControlledAirspaceAssembler.standard(arincFixDatabase);
   }
 

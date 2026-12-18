@@ -28,7 +28,7 @@ class TestArincProcedureGrouper {
     Collection<List<ArincProcedureLeg>> procedures = grouper.apply(input);
     Map<String, List<Integer>> procedureSequences = procedures.stream()
         .collect(Collectors.toMap(
-            procedure -> procedure.get(0).sidStarIdentifier(),
+            procedure -> procedure.get(0).sidStarApproachIdentifier(),
             procedure -> procedure.stream().map(ArincProcedureLeg::sequenceNumber).toList()
         ));
 

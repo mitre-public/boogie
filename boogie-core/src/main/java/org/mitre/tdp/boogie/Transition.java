@@ -4,7 +4,6 @@ import static java.util.Objects.requireNonNull;
 import static java.util.Optional.ofNullable;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -224,7 +223,7 @@ public interface Transition {
 
       private List<Leg> legs = new ArrayList<>();
 
-      private Set<CategoryOrType> categoryOrTypes = new HashSet<>();
+      private Set<CategoryOrType> categoryOrTypes = Set.of();
 
       private Msa msa;
 
@@ -260,12 +259,13 @@ public interface Transition {
       }
 
       /**
-       * Override the current list of types
-       * @param categoryOrTypes the list for this transition
+       * Override the current set of types. The transition keeps an immutable copy, which costs nothing when the given set is
+       * already an immutable {@link Set#of} set.
+       * @param categoryOrTypes the set for this transition
        * @return this builder
        */
       public Builder categoryOrTypes(Set<? extends CategoryOrType> categoryOrTypes) {
-        this.categoryOrTypes = new HashSet<>(categoryOrTypes);
+        this.categoryOrTypes = Set.copyOf(categoryOrTypes);
         return this;
       }
 

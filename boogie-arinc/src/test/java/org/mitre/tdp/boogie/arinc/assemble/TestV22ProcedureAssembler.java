@@ -60,12 +60,12 @@ public class TestV22ProcedureAssembler {
         records.arincHeliports()
     );
 
-    assembler = ProcedureAssembler.standard(arincTerminalAreaDatabase, arincFixDatabase);
+    assembler = ProcedureAssembler.standard(arincTerminalAreaDatabase, arincFixDatabase, records.arincMsas(), records.arincTaas());
   }
 
   @Test
   void testSidStarApproach() {
-    List<Procedure> procedures = assembler.assemble(records.arincProcedureLegs(), records.arincMsas(), records.arincTaas()).toList();
+    List<Procedure> procedures = assembler.assemble(records.arincProcedureLegs()).toList();
     Procedure blzzr6 = procedures.stream().filter(i -> i.procedureIdentifier().equals("BLZZR6")).findFirst().orElseThrow();
     Procedure jfund2 = procedures.stream().filter(i -> i.procedureIdentifier().equals("JFUND2")).findFirst().orElseThrow();
     Procedure r32 = procedures.stream().filter(i -> i.procedureIdentifier().equals("R32")).findFirst().orElseThrow();

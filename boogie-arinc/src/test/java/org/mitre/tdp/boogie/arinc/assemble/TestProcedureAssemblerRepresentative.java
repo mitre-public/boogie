@@ -70,7 +70,7 @@ class TestProcedureAssemblerRepresentative {
         List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), legs, List.of(), List.of(), List.of());
     var fixes = ArincDatabaseFactory.newFixDatabase(List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
     return ProcedureAssembler.withStrategy(terminal, fixes, FixAssemblyStrategy.standard(), new RepresentativeStrategy())
-        .assemble(legs, List.of(), List.of()).findFirst().orElseThrow();
+        .assemble(legs).findFirst().orElseThrow();
   }
 
   private static ArincProcedureLeg leg(String transitionIdentifier, String routeType, int sequenceNumber) {

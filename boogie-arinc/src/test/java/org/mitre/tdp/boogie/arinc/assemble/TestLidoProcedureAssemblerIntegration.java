@@ -67,11 +67,12 @@ public class TestLidoProcedureAssemblerIntegration {
         arincTerminalAreaDatabase,
         arincFixDatabase,
         FixAssemblyStrategy.caching(FixAssemblyStrategy.standard()),
-        ProcedureAssemblyStrategy.standard()
+        ProcedureAssemblyStrategy.standard(),
+        EmbeddedLidoFile.instance().arincMsas(),
+        EmbeddedLidoFile.instance().arincTaas()
     );
 
-    proceduresByAirport = assembler.assemble(EmbeddedLidoFile.instance().arincProcedureLegs(),
-        EmbeddedLidoFile.instance().arincMsas(), EmbeddedLidoFile.instance().arincTaas()).collect(Collectors.groupingBy(Procedure::airportIdentifier));
+    proceduresByAirport = assembler.assemble(EmbeddedLidoFile.instance().arincProcedureLegs()).collect(Collectors.groupingBy(Procedure::airportIdentifier));
   }
 
   @Test

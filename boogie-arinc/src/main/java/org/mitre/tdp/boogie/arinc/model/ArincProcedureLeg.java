@@ -70,9 +70,9 @@ public final class ArincProcedureLeg implements ArincModel {
    * See {@link AltitudeDescription} for options - and note "blank"s are mapped to "@"s.
    */
   private final String altitudeDescription;
-  private final Float minAltitude1;
-  private final Float minAltitude2;
-  private final Float transitionAltitude;
+  private final Double minAltitude1;
+  private final Double minAltitude2;
+  private final Double transitionAltitude;
   private final Integer speedLimit;
   private final Float verticalAngle;
   private final String centerFixIdentifier;
@@ -91,6 +91,7 @@ public final class ArincProcedureLeg implements ArincModel {
   private final String preferredMultipleApproachIndicator;
   private final int fileRecordNumber;
   private final String lastUpdateCycle;
+  private final ArincProcedureDesignVariation procedureDesignVariation;
 
   private ArincProcedureLeg(Builder builder) {
     this.recordType = builder.recordType;
@@ -127,9 +128,9 @@ public final class ArincProcedureLeg implements ArincModel {
     this.recommendedNavaidSectionCode = builder.recommendedNavaidSectionCode;
     this.recommendedNavaidSubSectionCode = builder.recommendedNavaidSubSectionCode;
     this.altitudeDescription = builder.altitudeDescription;
-    this.minAltitude1 = ofNullable(builder.minAltitude1).map(Double::floatValue).orElse(null);
-    this.minAltitude2 = ofNullable(builder.minAltitude2).map(Double::floatValue).orElse(null);
-    this.transitionAltitude = ofNullable(builder.transitionAltitude).map(Double::floatValue).orElse(null);
+    this.minAltitude1 = builder.minAltitude1;
+    this.minAltitude2 = builder.minAltitude2;
+    this.transitionAltitude = builder.transitionAltitude;
     this.speedLimit = builder.speedLimit;
     this.verticalAngle = ofNullable(builder.verticalAngle).map(Double::floatValue).orElse(null);
     this.centerFixIdentifier = builder.centerFixIdentifier;
@@ -145,6 +146,7 @@ public final class ArincProcedureLeg implements ArincModel {
     this.preferredMultipleApproachIndicator = builder.preferredMultipleApproachIndicator;
     this.fileRecordNumber = builder.fileRecordNumber;
     this.lastUpdateCycle = builder.lastUpdateCycle;
+    this.procedureDesignVariation = builder.procedureDesignVariation;
   }
 
   public RecordType recordType() {
@@ -160,7 +162,7 @@ public final class ArincProcedureLeg implements ArincModel {
     return sectionCode;
   }
 
-  public String airportIdentifier() {
+  public String airportHeliportIdentifier() {
     return airportIdentifier;
   }
 
@@ -173,7 +175,7 @@ public final class ArincProcedureLeg implements ArincModel {
     return Optional.of(subSectionCode);
   }
 
-  public String sidStarIdentifier() {
+  public String sidStarApproachIdentifier() {
     return sidStarIdentifier;
   }
 
@@ -298,15 +300,15 @@ public final class ArincProcedureLeg implements ArincModel {
   }
 
   public Optional<Double> minAltitude1() {
-    return ofNullable(minAltitude1).map(Float::doubleValue);
+    return ofNullable(minAltitude1);
   }
 
   public Optional<Double> minAltitude2() {
-    return ofNullable(minAltitude2).map(Float::doubleValue);
+    return ofNullable(minAltitude2);
   }
 
   public Optional<Double> transitionAltitude() {
-    return ofNullable(transitionAltitude).map(Float::doubleValue);
+    return ofNullable(transitionAltitude);
   }
 
   public Optional<Integer> speedLimit() {
@@ -372,15 +374,23 @@ public final class ArincProcedureLeg implements ArincModel {
     return lastUpdateCycle;
   }
 
+  /**
+   * The procedure design variation from this leg's primary extension record, when the file has one; see
+   * {@link ArincProcedureDesignVariation} for how it is joined.
+   */
+  public Optional<ArincProcedureDesignVariation> procedureDesignVariation() {
+    return ofNullable(procedureDesignVariation);
+  }
+
   public Builder toBuilder() {
     return new Builder()
         .recordType(recordType())
         .customerAreaCode(customerAreaCode().orElse(null))
         .sectionCode(sectionCode())
-        .airportIdentifier(airportIdentifier())
+        .airportIdentifier(airportHeliportIdentifier())
         .airportIcaoRegion(airportIcaoRegion())
         .subSectionCode(subSectionCode().orElseThrow(IllegalStateException::new))
-        .sidStarIdentifier(sidStarIdentifier())
+        .sidStarIdentifier(sidStarApproachIdentifier())
         .routeType(routeType())
         .transitionIdentifier(transitionIdentifier().orElse(null))
         .categoryOrType(categoryOrType().orElse(null))
@@ -425,7 +435,8 @@ public final class ArincProcedureLeg implements ArincModel {
         .routeTypeQualifier3(routeTypeQualifier3().orElse(null))
         .preferredMultipleApproachIndicator(preferredMultipleApproachIndicator().orElse(null))
         .fileRecordNumber(fileRecordNumber())
-        .lastUpdateCycle(lastUpdateCycle());
+        .lastUpdateCycle(lastUpdateCycle())
+        .procedureDesignVariation(procedureDesignVariation);
   }
 
   @Override
@@ -488,12 +499,13 @@ public final class ArincProcedureLeg implements ArincModel {
         Objects.equals(routeTypeQualifier3, that.routeTypeQualifier3) &&
         Objects.equals(preferredMultipleApproachIndicator, that.preferredMultipleApproachIndicator) &&
         Objects.equals(fileRecordNumber, that.fileRecordNumber) &&
-        Objects.equals(lastUpdateCycle, that.lastUpdateCycle);
+        Objects.equals(lastUpdateCycle, that.lastUpdateCycle) &&
+        Objects.equals(procedureDesignVariation, that.procedureDesignVariation);
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(recordType, customerAreaCode, sectionCode, airportIdentifier, airportIcaoRegion, subSectionCode, sidStarIdentifier, routeType, transitionIdentifier, categoryOrType, sequenceNumber, fixIdentifier, fixIcaoRegion, fixSectionCode, fixSubSectionCode, continuationRecordNumber, waypointDescription, turnDirection, rnp, pathTerminator, turnDirectionValid, recommendedNavaidIdentifier, recommendedNavaidIcaoRegion, legInboundOutboundIdentifier, arcRadius, theta, rho, outboundCourse, routeHoldDistanceTime, holdTime, routeDistance, recommendedNavaidSectionCode, recommendedNavaidSubSectionCode, altitudeDescription, minAltitude1, minAltitude2, transitionAltitude, speedLimit, verticalAngle, centerFixIdentifier, centerFixMultipleCode, centerFixIcaoRegion, centerFixSectionCode, centerFixSubSectionCode, gnssFmsIndicator, speedLimitDescription, routeTypeQualifier1, routeTypeQualifier2, routeTypeQualifier3, preferredMultipleApproachIndicator, fileRecordNumber, lastUpdateCycle);
+    return Objects.hash(recordType, customerAreaCode, sectionCode, airportIdentifier, airportIcaoRegion, subSectionCode, sidStarIdentifier, routeType, transitionIdentifier, categoryOrType, sequenceNumber, fixIdentifier, fixIcaoRegion, fixSectionCode, fixSubSectionCode, continuationRecordNumber, waypointDescription, turnDirection, rnp, pathTerminator, turnDirectionValid, recommendedNavaidIdentifier, recommendedNavaidIcaoRegion, legInboundOutboundIdentifier, arcRadius, theta, rho, outboundCourse, routeHoldDistanceTime, holdTime, routeDistance, recommendedNavaidSectionCode, recommendedNavaidSubSectionCode, altitudeDescription, minAltitude1, minAltitude2, transitionAltitude, speedLimit, verticalAngle, centerFixIdentifier, centerFixMultipleCode, centerFixIcaoRegion, centerFixSectionCode, centerFixSubSectionCode, gnssFmsIndicator, speedLimitDescription, routeTypeQualifier1, routeTypeQualifier2, routeTypeQualifier3, preferredMultipleApproachIndicator, fileRecordNumber, lastUpdateCycle, procedureDesignVariation);
   }
 
   @Override
@@ -551,6 +563,7 @@ public final class ArincProcedureLeg implements ArincModel {
         ", preferredMultipleApproachIndicator='" + preferredMultipleApproachIndicator + '\'' +
         ", fileRecordNumber=" + fileRecordNumber +
         ", lastUpdateCycle='" + lastUpdateCycle + '\'' +
+        ", procedureDesignVariation=" + procedureDesignVariation +
         '}';
   }
 
@@ -607,6 +620,7 @@ public final class ArincProcedureLeg implements ArincModel {
     private String preferredMultipleApproachIndicator;
     private Integer fileRecordNumber;
     private String lastUpdateCycle;
+    private ArincProcedureDesignVariation procedureDesignVariation;
 
     public Builder recordType(RecordType recordType) {
       this.recordType = recordType;
@@ -870,6 +884,11 @@ public final class ArincProcedureLeg implements ArincModel {
 
     public Builder lastUpdateCycle(String lastUpdateCycle) {
       this.lastUpdateCycle = lastUpdateCycle;
+      return this;
+    }
+
+    public Builder procedureDesignVariation(ArincProcedureDesignVariation procedureDesignVariation) {
+      this.procedureDesignVariation = procedureDesignVariation;
       return this;
     }
 

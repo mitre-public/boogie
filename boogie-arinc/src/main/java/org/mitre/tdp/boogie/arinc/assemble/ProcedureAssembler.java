@@ -14,8 +14,8 @@ import org.mitre.tdp.boogie.arinc.model.ArincAirport;
 import org.mitre.tdp.boogie.arinc.model.ArincCourse;
 import org.mitre.tdp.boogie.arinc.model.ArincHeliport;
 import org.mitre.tdp.boogie.arinc.model.ArincMsa;
+import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.arinc.model.ArincProcedureDesignVariation;
-import org.mitre.tdp.boogie.arinc.model.ArincProcedureDesignVariation.Value;
 import org.mitre.tdp.boogie.arinc.model.ArincProcedureLeg;
 import org.mitre.tdp.boogie.arinc.model.ArincTaa;
 import org.mitre.tdp.boogie.arinc.v18.field.MagneticTrueIndicator;
@@ -48,25 +48,34 @@ public interface ProcedureAssembler<P> {
     return withStrategy(terminalDatabase, arincFixDatabase, FixAssemblyStrategy.standard(), ProcedureAssemblyStrategy.standard());
   }
 
+  /**
+   * A standard assembler that also resolves the MSA/TAA references on procedure legs. Pass the whole cycle's records: they are
+   * indexed once, here, and shared by every {@link #assemble(Collection)} call. Procedure design variation needs no records here:
+   * it arrives on each leg, see {@link ArincProcedureLeg#procedureDesignVariation()}.
+   */
   static ProcedureAssembler<Procedure> standard(ArincTerminalAreaDatabase terminalDatabase, ArincFixDatabase arincFixDatabase,
-      Collection<ArincProcedureDesignVariation> designVariations) {
-    return withStrategy(terminalDatabase, arincFixDatabase, FixAssemblyStrategy.standard(), ProcedureAssemblyStrategy.standard(), designVariations);
+      Collection<ArincMsa> msas, Collection<ArincTaa> taas) {
+    return withStrategy(terminalDatabase, arincFixDatabase, FixAssemblyStrategy.standard(), ProcedureAssemblyStrategy.standard(),
+        msas, taas);
   }
 
   static <P, T, L, F> ProcedureAssembler<P> withStrategy(ArincTerminalAreaDatabase terminalDatabase, ArincFixDatabase arincFixDatabase, FixAssemblyStrategy<F> fixStrategy, ProcedureAssemblyStrategy<P, T, L, F> procedureStrategy) {
-    return withStrategy(terminalDatabase, arincFixDatabase, fixStrategy, procedureStrategy, List.of());
-  }
-
-  static <P, T, L, F> ProcedureAssembler<P> withStrategy(ArincTerminalAreaDatabase terminalDatabase, ArincFixDatabase arincFixDatabase,
-      FixAssemblyStrategy<F> fixStrategy, ProcedureAssemblyStrategy<P, T, L, F> procedureStrategy,
-      Collection<ArincProcedureDesignVariation> designVariations) {
-    return new Standard<>(terminalDatabase, arincFixDatabase, fixStrategy, procedureStrategy, designVariations);
+    return withStrategy(terminalDatabase, arincFixDatabase, fixStrategy, procedureStrategy, List.of(), List.of());
   }
 
   /**
-   * Assembles procedures and resolves explicit MSA/TAA references on their transitions.
+   * As {@link #standard(ArincTerminalAreaDatabase, ArincFixDatabase, Collection, Collection)}, with custom strategies.
    */
-  Stream<P> assemble(Collection<ArincProcedureLeg> legs, Collection<ArincMsa> msas, Collection<ArincTaa> taas);
+  static <P, T, L, F> ProcedureAssembler<P> withStrategy(ArincTerminalAreaDatabase terminalDatabase, ArincFixDatabase arincFixDatabase,
+      FixAssemblyStrategy<F> fixStrategy, ProcedureAssemblyStrategy<P, T, L, F> procedureStrategy,
+      Collection<ArincMsa> msas, Collection<ArincTaa> taas) {
+    return new Standard<>(terminalDatabase, arincFixDatabase, fixStrategy, procedureStrategy, new ArincProcedureAltitudeDatabase(msas, taas));
+  }
+
+  /**
+   * Assembles procedures from their legs, resolving MSA/TAA references against the records given to the factory.
+   */
+  Stream<P> assemble(Collection<ArincProcedureLeg> legs);
 
   final class Standard<P, T, L, F> implements ProcedureAssembler<P> {
 
@@ -79,25 +88,24 @@ public interface ProcedureAssembler<P> {
     private static final ArincTransitionGrouper transitionGrouper = ArincTransitionGrouper.INSTANCE;
     private final ArincProcedureLegConverter<P, T, L, F> inflator;
     private final ProcedureAssemblyStrategy<P, T, L, F> strategy;
-    private final ProcedureDesignVariations designVariations;
+    private final ArincProcedureAltitudeDatabase altitudeDatabase;
+
     private Standard(
         ArincTerminalAreaDatabase arincTerminalAreaDatabase,
         ArincFixDatabase arincFixDatabase,
         FixAssemblyStrategy<F> fixStrategy,
         ProcedureAssemblyStrategy<P, T, L, F> procedureStrategy,
-        Collection<ArincProcedureDesignVariation> designVariations
+        ArincProcedureAltitudeDatabase altitudeDatabase
     ) {
       this.inflator = new ArincProcedureLegConverter<>(arincTerminalAreaDatabase, arincFixDatabase, procedureStrategy, fixStrategy);
       this.strategy = requireNonNull(procedureStrategy);
-      this.designVariations = new ProcedureDesignVariations(designVariations);
+      this.altitudeDatabase = requireNonNull(altitudeDatabase);
     }
 
     @Override
-    public Stream<P> assemble(Collection<ArincProcedureLeg> legs, Collection<ArincMsa> msas, Collection<ArincTaa> taas) {
-      ArincProcedureAltitudeDatabase altitudeDatabase = new ArincProcedureAltitudeDatabase(msas, taas);
-      return procedureGrouper.apply(legs).stream().flatMap(SkipOnFailure.of(LOG, "procedure",
-          group -> group.get(0).sidStarIdentifier() + " at " + group.get(0).airportIdentifier() + "/" + group.get(0).airportIcaoRegion(),
-          group -> toProcedure(group, altitudeDatabase)));
+    public Stream<P> assemble(Collection<ArincProcedureLeg> legs) {
+      return procedureGrouper.apply(legs).stream()
+          .flatMap(SkipOnFailure.of(LOG, "procedure", group -> group.get(0).sidStarApproachIdentifier() + " at " + group.get(0).airportHeliportIdentifier() + "/" + group.get(0).airportIcaoRegion(), this::toProcedure));
     }
 
     /**
@@ -108,7 +116,7 @@ public interface ProcedureAssembler<P> {
      * 2. {@link #requiredEquipageClassifier} to up-level the detailed ARINC 424 procedure types (and qualifiers) into manageable
      * sub-categories of CONV/RNAV/RNP.
      */
-    private P toProcedure(List<ArincProcedureLeg> arincProcedureLegs, ArincProcedureAltitudeDatabase altitudeDatabase) {
+    private P toProcedure(List<ArincProcedureLeg> arincProcedureLegs) {
 
       // Procedure, airport, and subsection identifiers are shared by every leg in this group.
       boolean isApproach = "F".equals(arincProcedureLegs.get(0).subSectionCode().orElseThrow());
@@ -134,23 +142,24 @@ public interface ProcedureAssembler<P> {
           .map(transition -> transition.get(0))
           .orElseThrow(IllegalStateException::new);
       RequiredNavigationEquipage equipage = requiredEquipageClassifier.apply(representative);
-      Function<ArincProcedureLeg, Optional<Value>> designVariation = designVariations.forProcedure(arincProcedureLegs);
-      Function<ArincProcedureLeg, L> convertLeg = inflator.forProcedure(representative, designVariation);
+      Function<ArincProcedureLeg, Optional<ArincProcedureDesignVariation>> designVariation = ProcedureDesignVariations.INSTANCE.apply(arincProcedureLegs);
+      Function<ArincProcedureLeg, MagneticVariation> airportVariation = inflator.airportVariations(representative);
+      Function<ArincProcedureLeg, L> convertLeg = inflator.forProcedure(representative, designVariation, airportVariation);
 
       List<T> transitions = byType.entries().stream()
-          .map(entry -> toTransition(entry.getKey(), entry.getValue(), altitudeDatabase, convertLeg, designVariation))
+          .map(entry -> toTransition(entry.getKey(), entry.getValue(), convertLeg, designVariation, airportVariation))
           .collect(Collectors.toList());
 
       return strategy.convertProcedure(representative, equipage, transitions);
     }
 
-    private T toTransition(TransitionType type, List<ArincProcedureLeg> legs, ArincProcedureAltitudeDatabase altitudeDatabase,
-        Function<ArincProcedureLeg, L> convertLeg, Function<ArincProcedureLeg, Optional<Value>> designVariation) {
+    private T toTransition(TransitionType type, List<ArincProcedureLeg> legs, Function<ArincProcedureLeg, L> convertLeg,
+        Function<ArincProcedureLeg, Optional<ArincProcedureDesignVariation>> designVariation, Function<ArincProcedureLeg, MagneticVariation> airportVariation) {
       ArincProcedureLeg representative = legs.get(0);
 
       return strategy.convertTransition(representative, type, legs.stream().map(convertLeg).collect(Collectors.toList()),
           altitudeDatabase.msaFor(representative).orElse(null), altitudeDatabase.taaFor(representative).orElse(null),
-          designVariation.apply(representative).map(Value::variation).orElse(null), inflator.airportVariation(representative));
+          designVariation.apply(representative).map(ArincProcedureDesignVariation::variation).orElse(null), airportVariation.apply(representative));
     }
 
     /**
@@ -185,20 +194,36 @@ public interface ProcedureAssembler<P> {
       }
 
       Function<ArincProcedureLeg, L> forProcedure(ArincProcedureLeg representative,
-          Function<ArincProcedureLeg, Optional<Value>> designVariation) {
+          Function<ArincProcedureLeg, Optional<ArincProcedureDesignVariation>> designVariation,
+          Function<ArincProcedureLeg, MagneticVariation> airportVariation) {
         // Procedure groups share an airport identifier and region. Preserve section-specific lookup for mixed P/H groups.
         CourseReference defaultReference = defaultReference(representative);
-        return leg -> apply(leg, leg.sectionCode() == representative.sectionCode() ? defaultReference : defaultReference(leg), designVariation.apply(leg).orElse(null));
+        return leg -> apply(leg, leg.sectionCode() == representative.sectionCode() ? defaultReference : defaultReference(leg),
+            designVariation.apply(leg).orElse(null), airportVariation.apply(leg));
       }
 
-      private L apply(ArincProcedureLeg arincProcedureLeg, CourseReference defaultReference, @Nullable Value designVariation) {
+      /**
+       * The owning airport's (or heliport's) variation for each leg of one procedure, resolved once for the representative's section
+       * and looked up again only for a leg in the other section of a mixed P/H group. The function returns null when the airport
+       * record is missing.
+       */
+      Function<ArincProcedureLeg, MagneticVariation> airportVariations(ArincProcedureLeg representative) {
+        MagneticVariation shared = airportHeliportMagvar(representative);
+        return leg -> leg.sectionCode() == representative.sectionCode() ? shared : airportHeliportMagvar(leg);
+      }
+
+      private L apply(ArincProcedureLeg arincProcedureLeg, CourseReference defaultReference, @Nullable ArincProcedureDesignVariation designVariation,
+          @Nullable MagneticVariation airportVariation) {
         Optional<F> associatedFix = associatedFix(arincProcedureLeg);
         Optional<F> recommendedNavaid = recommendedNavaid(arincProcedureLeg);
         Optional<F> centerFix = centerFix(arincProcedureLeg);
-
-        return strategy.convertLeg(withCourseReference(arincProcedureLeg, defaultReference, designVariation),
-            associatedFix.orElse(null), recommendedNavaid.orElse(null), centerFix.orElse(null),
-            designVariation == null ? null : designVariation.variation(), airportVariation(arincProcedureLeg));
+        return strategy.convertLeg(
+            withCourseReference(arincProcedureLeg, defaultReference, designVariation),
+            associatedFix.orElse(null),
+            recommendedNavaid.orElse(null),
+            centerFix.orElse(null),
+            designVariation == null ? null : designVariation.variation(),
+            airportVariation);
       }
 
       /**
@@ -206,14 +231,16 @@ public interface ProcedureAssembler<P> {
        * airport record is missing.
        */
       @Nullable
-      MagneticVariation airportVariation(ArincProcedureLeg leg) {
-        return leg.sectionCode() == SectionCode.H
-            ? terminalDatabase.heliport(leg.airportIdentifier(), leg.airportIcaoRegion())
-            .map(port -> variation(port.magneticVariation().orElse(null), port.latitude(), port.longitude(), port.cycleDate().orElse(null)))
-            .orElse(null)
-            : terminalDatabase.airport(leg.airportIdentifier(), leg.airportIcaoRegion())
-            .map(port -> variation(port.magneticVariation().orElse(null), port.latitude(), port.longitude(), port.lastUpdateCycle()))
-            .orElse(null);
+      MagneticVariation airportHeliportMagvar(ArincProcedureLeg leg) {
+        return switch (leg.sectionCode()) {
+          case H -> terminalDatabase.heliport(leg.airportHeliportIdentifier(), leg.airportIcaoRegion())
+              .map(port -> variation(port.magneticVariation().orElse(null), port.latitude(), port.longitude(), port.cycleDate().orElse(null)))
+              .orElse(null);
+          case P -> terminalDatabase.airport(leg.airportHeliportIdentifier(), leg.airportIcaoRegion())
+              .map(port -> variation(port.magneticVariation().orElse(null), port.latitude(), port.longitude(), port.lastUpdateCycle()))
+              .orElse(null);
+          default -> throw new IllegalArgumentException("Unexpected section code for a heliport/airport: " + leg.sectionCode());
+        };
       }
 
       private static MagneticVariation variation(@Nullable Double published, double latitude, double longitude, @Nullable String cycle) {
@@ -225,13 +252,13 @@ public interface ProcedureAssembler<P> {
 
       private CourseReference defaultReference(ArincProcedureLeg leg) {
         Optional<MagneticTrueIndicator> reference = leg.sectionCode() == SectionCode.H
-            ? terminalDatabase.heliport(leg.airportIdentifier(), leg.airportIcaoRegion()).flatMap(ArincHeliport::magneticTrueIndicator)
-            : terminalDatabase.airport(leg.airportIdentifier(), leg.airportIcaoRegion()).flatMap(ArincAirport::magneticTrueIndicator);
+            ? terminalDatabase.heliport(leg.airportHeliportIdentifier(), leg.airportIcaoRegion()).flatMap(ArincHeliport::magneticTrueIndicator)
+            : terminalDatabase.airport(leg.airportHeliportIdentifier(), leg.airportIcaoRegion()).flatMap(ArincAirport::magneticTrueIndicator);
         return reference.flatMap(MagneticTrueIndicator::courseReference).orElse(CourseReference.MAGNETIC);
       }
 
       /** Applies the airport's (or the design's) north reference to an unmarked outbound course; the degrees are unchanged. */
-      private ArincProcedureLeg withCourseReference(ArincProcedureLeg leg, CourseReference defaultReference, @Nullable Value designVariation) {
+      private ArincProcedureLeg withCourseReference(ArincProcedureLeg leg, CourseReference defaultReference, @Nullable ArincProcedureDesignVariation designVariation) {
         ArincCourse course = leg.outboundCourse().orElse(null);
         if (course == null) {
           return leg;
@@ -252,7 +279,7 @@ public interface ProcedureAssembler<P> {
 
           return fixDereferencer.dereference(
               arincProcedureLeg.fixIdentifier().orElseThrow(IllegalStateException::new),
-              arincProcedureLeg.airportIdentifier(),
+              arincProcedureLeg.airportHeliportIdentifier(),
               icaoRegion,
               arincProcedureLeg.fixSectionCode().orElseThrow(IllegalStateException::new),
               arincProcedureLeg.fixSubSectionCode().orElse(null)
@@ -265,7 +292,7 @@ public interface ProcedureAssembler<P> {
         if (arincProcedureLeg.recommendedNavaidIdentifier().isPresent() && arincProcedureLeg.recommendedNavaidIcaoRegion().isPresent() && arincProcedureLeg.recommendedNavaidSectionCode().isPresent()) {
           return fixDereferencer.dereference(
               arincProcedureLeg.recommendedNavaidIdentifier().orElseThrow(IllegalStateException::new),
-              arincProcedureLeg.airportIdentifier(),
+              arincProcedureLeg.airportHeliportIdentifier(),
               arincProcedureLeg.recommendedNavaidIcaoRegion().orElseThrow(IllegalStateException::new),
               arincProcedureLeg.recommendedNavaidSectionCode().orElseThrow(IllegalStateException::new),
               arincProcedureLeg.recommendedNavaidSubSectionCode().orElse(null)
@@ -283,7 +310,7 @@ public interface ProcedureAssembler<P> {
               .orElseThrow(IllegalStateException::new);
           return fixDereferencer.dereference(
               arincProcedureLeg.centerFixIdentifier().orElseThrow(IllegalStateException::new),
-              arincProcedureLeg.airportIdentifier(),
+              arincProcedureLeg.airportHeliportIdentifier(),
               icaoRegion,
               arincProcedureLeg.centerFixSectionCode().orElseThrow(IllegalStateException::new),
               arincProcedureLeg.centerFixSubSectionCode().orElse(null)

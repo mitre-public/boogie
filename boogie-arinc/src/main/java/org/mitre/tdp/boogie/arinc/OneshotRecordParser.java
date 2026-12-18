@@ -166,28 +166,25 @@ public final class OneshotRecordParser<APT, RWY, FIX, LEG, TRS, AWY, PRC, AIR, A
     return consumer.snapshot();
   }
 
-  private Collection<PRC> assembleProcedures(ArincFixDatabase arincFixDatabase, ArincTerminalAreaDatabase arincTerminalAreaDatabase,
-      FixAssemblyStrategy<FIX> identityFixStrategy, ConvertedArincRecords records) {
+  private Collection<PRC> assembleProcedures(ArincFixDatabase arincFixDatabase, ArincTerminalAreaDatabase arincTerminalAreaDatabase, FixAssemblyStrategy<FIX> identityFixStrategy, ConvertedArincRecords records) {
     ProcedureAssembler<PRC> assembler = ProcedureAssembler.withStrategy(
         arincTerminalAreaDatabase,
         arincFixDatabase,
         identityFixStrategy,
         procedureStrategy,
-        records.arincProcedureDesignVariations()
+        records.arincMsas(),
+        records.arincTaas()
     );
 
-    return assembler.assemble(records.arincProcedureLegs(), records.arincMsas(), records.arincTaas()).toList();
+    return assembler.assemble(records.arincProcedureLegs()).toList();
   }
 
-  private Collection<AWY> assembleAirways(ArincFixDatabase arincFixDatabase, FixAssemblyStrategy<FIX> identityFixStrategy,
-                                          Collection<ArincAirwayLeg> airwayLeg) {
+  private Collection<AWY> assembleAirways(ArincFixDatabase arincFixDatabase, FixAssemblyStrategy<FIX> identityFixStrategy, Collection<ArincAirwayLeg> airwayLeg) {
     AirwayAssembler<AWY> assembler = AirwayAssembler.usingStrategy(arincFixDatabase, identityFixStrategy, airwayStrategy);
     return assembler.assemble(airwayLeg).toList();
   }
 
-  private Collection<FIX> assembleFixes(FixAssemblyStrategy<FIX> identityFixStrategy, Collection<ArincWaypoint> waypoints,
-      Collection<ArincNdbNavaid> ndbs,
-      Collection<ArincVhfNavaid> vhfs) {
+  private Collection<FIX> assembleFixes(FixAssemblyStrategy<FIX> identityFixStrategy, Collection<ArincWaypoint> waypoints, Collection<ArincNdbNavaid> ndbs, Collection<ArincVhfNavaid> vhfs) {
 
     FixAssembler<FIX> assembler = FixAssembler.withStrategy(identityFixStrategy);
 
@@ -236,8 +233,7 @@ public final class OneshotRecordParser<APT, RWY, FIX, LEG, TRS, AWY, PRC, AIR, A
 
     private final ArincVersion version;
 
-    private Predicate<ArincRecord> keepRecord = new IsThisAPrimaryRecord().or(new IsThisAHeader())
-        .or(ArincProcedureDesignVariation::isExtension);
+    private Predicate<ArincRecord> keepRecord = record -> true;
 
     private AirportAssemblyStrategy<APT, RWY, HLPD> airportStrategy;
 
@@ -262,7 +258,8 @@ public final class OneshotRecordParser<APT, RWY, FIX, LEG, TRS, AWY, PRC, AIR, A
     /**
      * A predicate used to decide what records are kept for processing.
      * <p>
-     * The default keeps primary records, headers, and procedure design variation extensions.
+     * The default keeps every record the version's specs parse. Each spec's discriminators already decide which records it
+     * accepts, including whether it takes primary or continuation records, so no further filter is needed.
      * @param keepRecord the predicate
      * @return this builder.
      */

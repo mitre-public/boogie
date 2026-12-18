@@ -30,9 +30,9 @@ final class ArincProcedureGrouper implements Function<Collection<ArincProcedureL
   private static ProcedureGroupKey groupKey(ArincProcedureLeg procedureLeg) {
     return new ProcedureGroupKey(
         procedureLeg.sectionCode(),
-        procedureLeg.airportIdentifier(),
+        procedureLeg.airportHeliportIdentifier(),
         procedureLeg.airportIcaoRegion(),
-        procedureLeg.sidStarIdentifier(),
+        procedureLeg.sidStarApproachIdentifier(),
         procedureLeg.subSectionCode().orElseThrow(IllegalStateException::new)
     );
   }

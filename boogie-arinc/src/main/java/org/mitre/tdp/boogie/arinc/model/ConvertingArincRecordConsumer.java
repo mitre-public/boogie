@@ -1,8 +1,10 @@
 package org.mitre.tdp.boogie.arinc.model;
 
+import org.mitre.tdp.boogie.arinc.ArincContinuations;
 import org.mitre.tdp.boogie.arinc.ArincRecord;
 
 import java.util.*;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -15,6 +17,11 @@ import static java.util.Objects.requireNonNull;
  * This class is built with a pre-configured set of record-to-Java POJO converters. Each converter must return
  * {@link Optional#empty()} for records it does not own, and exactly one configured converter should accept any given record.
  * {@link ArincRecordConverterFactory} provides implementations for the supported ARINC versions.
+ * <p>
+ * Records should arrive in file order. The consumer groups each primary record with the continuation records that follow it (see
+ * {@link ArincContinuations}) and converts the group together, so continuation data such as a procedure leg's design variation
+ * lands on the primary's model. A continuation the primary's model doesn't use, or one that doesn't follow its primary, is
+ * converted on its own like any other record.
  * <p>
  * This class is provided for convenience, but its limitations (especially the thread-safety) should be taken into account before
  * use.
@@ -30,7 +37,6 @@ public final class ConvertingArincRecordConsumer implements Consumer<ArincRecord
   private final RecordAccumulator<ArincWaypoint> arincWaypoints;
   private final RecordAccumulator<ArincAirwayLeg> arincAirwayLegs;
   private final RecordAccumulator<ArincProcedureLeg> arincProcedureLegs;
-  private final RecordAccumulator<ArincProcedureDesignVariation> arincProcedureDesignVariations;
   private final RecordAccumulator<ArincGnssLandingSystem> gnssLandingSystems;
   private final RecordAccumulator<ArincHoldingPattern> arincHoldingPatterns;
   private final RecordAccumulator<ArincFirUirLeg> arincFirUirLeg;
@@ -43,7 +49,11 @@ public final class ConvertingArincRecordConsumer implements Consumer<ArincRecord
   private final RecordAccumulator<ArincMsa> arincMsas;
   private final RecordAccumulator<ArincTaa> arincTaas;
 
-  private final Consumer<ArincRecord> consumer;
+  private final MostRecentlyUsedConverter converter;
+
+  /** The primary record of the group in progress, and the continuations that have followed it. */
+  private ArincRecord groupPrimary;
+  private final List<ArincRecord> groupContinuations = new ArrayList<>();
 
   private ConvertingArincRecordConsumer(Builder builder) {
     this.arincAirports = RecordAccumulator.deduplicating(builder.airportConverter);
@@ -54,8 +64,7 @@ public final class ConvertingArincRecordConsumer implements Consumer<ArincRecord
     this.arincVhfNavaids = RecordAccumulator.deduplicating(builder.vhfNavaidConverter);
     this.arincWaypoints = RecordAccumulator.deduplicating(builder.waypointConverter);
     this.arincAirwayLegs = RecordAccumulator.deduplicating(builder.airwayConverter);
-    this.arincProcedureLegs = RecordAccumulator.appendOnly(builder.procedureConverter);
-    this.arincProcedureDesignVariations = RecordAccumulator.deduplicating(ArincProcedureDesignVariation::fromRecord);
+    this.arincProcedureLegs = RecordAccumulator.appendOnly(builder.procedureConverter, ConvertingArincRecordConsumer::withExtension);
     this.gnssLandingSystems = RecordAccumulator.deduplicating(builder.gnssLandingSystemConverter);
     this.arincHoldingPatterns = RecordAccumulator.deduplicating(builder.holdingPatternConverter);
     this.arincFirUirLeg = RecordAccumulator.deduplicating(builder.firUirConverter);
@@ -78,7 +87,6 @@ public final class ConvertingArincRecordConsumer implements Consumer<ArincRecord
         this.arincWaypoints,
         this.arincAirwayLegs,
         this.arincProcedureLegs,
-        this.arincProcedureDesignVariations,
         this.gnssLandingSystems,
         this.arincHoldingPatterns,
         this.arincFirUirLeg,
@@ -90,23 +98,54 @@ public final class ConvertingArincRecordConsumer implements Consumer<ArincRecord
         this.arincMsas,
         this.arincTaas
     };
-    this.consumer = new MostRecentlyUsedConverter(accumulators);
+    this.converter = new MostRecentlyUsedConverter(accumulators);
   }
 
   @Override
   public void accept(ArincRecord arincRecord) {
     requireNonNull(arincRecord);
-    this.consumer.accept(arincRecord);
+    if (groupPrimary != null && ArincContinuations.continues(groupPrimary.rawRecord(), arincRecord.rawRecord())) {
+      groupContinuations.add(arincRecord);
+      return;
+    }
+    if (ArincContinuations.isContinuation(arincRecord.rawRecord())) {
+      converter.accept(arincRecord, List.of());
+      return;
+    }
+    completeGroup();
+    groupPrimary = arincRecord;
+  }
+
+  private void completeGroup() {
+    if (groupPrimary != null) {
+      converter.accept(groupPrimary, groupContinuations);
+      groupPrimary = null;
+      groupContinuations.clear();
+    }
   }
 
   /**
-   * Returns a separate, immutable snapshot of all converted records. This method does not change the consumer's state: it can
-   * continue accepting records, and a later call returns a new snapshot containing those additions.
+   * Joins a procedure leg's primary extension, consuming the extension even when it declares no valid variation.
+   */
+  private static Optional<ArincProcedureLeg> withExtension(ArincProcedureLeg leg, ArincRecord continuation) {
+    if (!ArincProcedureDesignVariation.isExtension(continuation)) {
+      return Optional.empty();
+    }
+    return Optional.of(ArincProcedureDesignVariation.fromRecord(continuation)
+        .map(variation -> leg.toBuilder().procedureDesignVariation(variation).build())
+        .orElse(leg));
+  }
+
+  /**
+   * Returns a separate, immutable snapshot of all converted records. The consumer can continue accepting records, and a later call
+   * returns a new snapshot containing those additions. A snapshot completes the record group in progress, so continuation records
+   * that arrive after it are converted on their own.
    *
    * <p>Callers should retain this result and release the consumer after ingestion. That makes the consumer's temporary duplicate
    * suppression sets eligible for reclamation while preserving encounter order and procedure-leg duplicates in compact lists.
    */
   public ConvertedArincRecords snapshot() {
+    completeGroup();
     return new ConvertedArincRecords(
         arincAirports.snapshot(),
         arincAirportExtensions.snapshot(),
@@ -126,8 +165,7 @@ public final class ConvertingArincRecordConsumer implements Consumer<ArincRecord
         arincHeaderOnes.first(),
         arincHeliports.snapshot(),
         arincMsas.snapshot(),
-        arincTaas.snapshot(),
-        arincProcedureDesignVariations.snapshot()
+        arincTaas.snapshot()
     );
   }
 
@@ -135,7 +173,7 @@ public final class ConvertingArincRecordConsumer implements Consumer<ArincRecord
    * ARINC records are typically grouped by type, so trying the converter which most recently succeeded avoids scanning all
    * configured converters for most records.
    */
-  private static final class MostRecentlyUsedConverter implements Consumer<ArincRecord> {
+  private static final class MostRecentlyUsedConverter {
 
     private final RecordAccumulator<?>[] accumulators;
 
@@ -143,54 +181,100 @@ public final class ConvertingArincRecordConsumer implements Consumer<ArincRecord
       this.accumulators = accumulators.clone();
     }
 
-    @Override
-    public void accept(ArincRecord arincRecord) {
+    /**
+     * Converts a primary with its continuations, then converts on its own each continuation the primary's model didn't use.
+     */
+    private void accept(ArincRecord arincRecord, List<ArincRecord> continuations) {
+      for (ArincRecord unused : convert(arincRecord, continuations)) {
+        convert(unused, List.of());
+      }
+    }
+
+    /**
+     * Converts the record with the first accumulator that owns it, and returns the continuations that accumulator didn't join: all
+     * of them if no accumulator owns the record.
+     */
+    private List<ArincRecord> convert(ArincRecord arincRecord, List<ArincRecord> continuations) {
       for (int i = 0; i < accumulators.length; i++) {
         RecordAccumulator<?> match = accumulators[i];
-        if (match.convertAndAdd(arincRecord)) {
+        List<ArincRecord> unused = match.convertAndAdd(arincRecord, continuations);
+        if (unused != null) {
           if (i > 0) {
             System.arraycopy(accumulators, 0, accumulators, 1, i);
             accumulators[0] = match;
           }
-          return;
+          return unused;
         }
       }
+      return continuations;
     }
   }
 
   private static final class RecordAccumulator<T> {
 
     private final Function<ArincRecord, Optional<T>> converter;
-    private final Collection<T> records;
+    /** Joins a continuation onto the converted primary, or returns empty when the continuation isn't one this model carries. */
+    private final BiFunction<T, ArincRecord, Optional<T>> continuationJoiner;
+    /** The converted records in arrival order; a snapshot copies this as one array. */
+    private final List<T> records = new ArrayList<>();
+    /** The records seen so far, when this accumulator drops duplicates; else {@code null}. */
+    private final Set<T> seen;
 
-    private RecordAccumulator(Function<ArincRecord, Optional<T>> converter, Collection<T> records) {
+    private RecordAccumulator(Function<ArincRecord, Optional<T>> converter, BiFunction<T, ArincRecord, Optional<T>> continuationJoiner,
+        Set<T> seen) {
       this.converter = requireNonNull(converter);
-      this.records = requireNonNull(records);
+      this.continuationJoiner = requireNonNull(continuationJoiner);
+      this.seen = seen;
     }
 
+    /**
+     * Keeps the first of each equal record, in arrival order. Duplicates are found with a plain hash set; the order lives in the
+     * list, so snapshots don't walk a linked hash set.
+     */
     private static <T> RecordAccumulator<T> deduplicating(Function<ArincRecord, Optional<T>> converter) {
-      return new RecordAccumulator<>(converter, new LinkedHashSet<>());
+      return new RecordAccumulator<>(converter, (model, continuation) -> Optional.empty(), new HashSet<>());
     }
 
-    private static <T> RecordAccumulator<T> appendOnly(Function<ArincRecord, Optional<T>> converter) {
-      return new RecordAccumulator<>(converter, new ArrayList<>());
+    private static <T> RecordAccumulator<T> appendOnly(Function<ArincRecord, Optional<T>> converter,
+        BiFunction<T, ArincRecord, Optional<T>> continuationJoiner) {
+      return new RecordAccumulator<>(converter, continuationJoiner, null);
     }
 
     private List<T> snapshot() {
       return List.copyOf(records);
     }
 
-    private Optional<T> first() {
-      return records.isEmpty() ? Optional.empty() : Optional.of(records.iterator().next());
+    private void add(T model) {
+      if (seen == null || seen.add(model)) {
+        records.add(model);
+      }
     }
 
-    private boolean convertAndAdd(ArincRecord arincRecord) {
+    private Optional<T> first() {
+      return records.isEmpty() ? Optional.empty() : Optional.of(records.get(0));
+    }
+
+    /**
+     * Converts the record, joins the continuations this model carries, and adds the result. Returns the continuations it didn't join,
+     * or {@code null} if this accumulator doesn't own the record.
+     */
+    private List<ArincRecord> convertAndAdd(ArincRecord arincRecord, List<ArincRecord> continuations) {
       Optional<T> converted = converter.apply(arincRecord);
       if (converted.isEmpty()) {
-        return false;
+        return null;
       }
-      records.add(converted.get());
-      return true;
+      T model = converted.get();
+      List<ArincRecord> unused = continuations.isEmpty() ? List.of() : new ArrayList<>();
+      for (ArincRecord continuation : continuations) {
+        Optional<T> joined = continuationJoiner.apply(model, continuation);
+        if (joined.isPresent()) {
+          model = joined.get();
+        } else {
+          unused.add(continuation);
+        }
+      }
+      add(model);
+      return unused;
     }
   }
 

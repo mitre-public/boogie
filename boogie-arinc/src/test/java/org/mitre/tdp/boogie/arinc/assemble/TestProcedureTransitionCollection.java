@@ -272,7 +272,7 @@ class TestProcedureTransitionCollection {
         ArincDatabaseFactory.emptyFixDatabase(),
         FixAssemblyStrategy.standard(),
         CAPTURE
-    ).assemble(input, List.of(), List.of()).toList();
+    ).assemble(input).toList();
     assertEquals(1, result.size());
     return result.get(0);
   }

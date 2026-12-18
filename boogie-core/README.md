@@ -14,28 +14,35 @@ utility classes for commonly encountered situations when working with navigation
 
 ## Quick Start
 
-### North references
+### Courses are true north
 
-`Airport.courseReference()` retains the airport's declared `TRUE` or `MAGNETIC` reference.
-An empty value means mixed or unspecified data, so use the individual course references.
-`Leg.inboundCourse()`, `Leg.outboundCourse()`, `Leg.theta()`, and `Runway.course()` return a Boogie `Course`
-that retains the published degrees and north reference.
-For the true runway angle, use `runway.course().flatMap(Course::trueDegrees)`.
+Every course in the core model is a true-north `org.mitre.caasd.commons.Course`, normalized to `[0, 360)`:
+`Leg.inboundCourse()`, `Leg.outboundCourse()`, `Leg.theta()`, `Runway.course()`, and MSA and TAA sector bearings.
+The core model carries no magnetic courses and no half-resolved states, so a consumer never applies a variation itself.
 
 ```java
-Course published = Course.magnetic(125.0).withMagneticVariation(MagneticVariation.ofDegrees(12.0));
-Leg leg = Leg.builder(PathTerminator.CF, 10).outboundCourse(published).build();
-Optional<Double> trueCourse = leg.outboundCourse().flatMap(Course::trueDegrees);
-Optional<Double> magneticCourse = leg.outboundCourse().flatMap(Course::magneticDegrees);
+Leg leg = Leg.builder(PathTerminator.CF, 10)
+    .outboundCourse(TrueCourses.fromMagnetic(125.0, MagneticVariation.ofDegrees(-12.0)))  // 12 degrees west
+    .build();
+Optional<Double> trueCourse = leg.outboundCourse().map(Course::inDegrees);                // 113.0
 ```
 
-Use `Course.of(degrees, reference)` when the reference comes from data, or
-`magnetic(degrees)` and `trueCourse(degrees)` when it is known at the call site.
-`withMagneticVariation(variation)` makes both representations available. If the variation is unavailable,
-the accessor for the other reference returns an empty value. `trueDegrees(supplier)` supports a contextual
-fallback for consumers that can resolve the variation later. For theta, assembly starts with the published
-navaid radial and uses the recommended navaid's variation when available.
-When a source supplies both values, `Course.ofTrueAndMagnetic(trueDegrees, magneticDegrees)` preserves the published pair.
+Sources publish courses against magnetic or true north. Parsers keep the published value (`ArincCourse` in
+boogie-arinc and boogie-xml, `DafifCourses.Published` in boogie-dafif), and the assemblers convert it once with
+`TrueCourses`: `ofDegrees(trueDegrees)` for a true course, `fromMagnetic(degrees, variation)` for a magnetic one.
+`MagneticVariation` is east-positive. Each source module's README gives the variation it uses for each course.
+Where a variation is modeled rather than published, it is modeled at the data's cycle date, not the time an aircraft flew,
+because avionics convert coded courses with the navigation database's variation.
+
+`Airport.courseReference()` still reports the airport's declared `TRUE` or `MAGNETIC` reference; empty means mixed or
+unspecified. `Msa.trueBearings()` and `Taa.trueBearings()` say whether the source published true bearings.
+
+### Bad source data
+
+When a record can't be assembled, for example a magnetic course with no variation to convert it, the standard assemblers
+log a warning naming the record and the reason, skip that record, and keep going; `SkipOnFailure` does this per procedure,
+airway, airspace, airport and fix. A course that can't be converted raises `UnresolvedCourseException`. Treat these warnings
+as problems to report to the data provider.
 
 ### Navigation interfaces
 

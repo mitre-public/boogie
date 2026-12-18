@@ -11,8 +11,9 @@ import org.mitre.tdp.boogie.MagneticVariation;
  * <p>Sources publish courses referenced to either magnetic or true north; Boogie converts them once, at assembly, and the core
  * model only carries true courses normalized to {@code [0, 360)}.
  *
- * <p>Assemblers pass the variation the coding was built against: a procedure's design variation, else its airport's; an
- * airway leg's fix; and, for theta, the recommended navaid's. Where a variation is modeled rather than published, it is
+ * <p>Assemblers pass the variation the coding was built against. A procedure leg's course uses the procedure design
+ * variation, else the recommended navaid's, else the airport's, else the leg's fix's; theta uses the recommended navaid's;
+ * MSA and TAA bearings use the design variation, else the airport's; an airway leg uses its fix's. Where a variation is modeled rather than published, it is
  * modeled at the cycle date, not the time an aircraft flew: avionics convert coded magnetic courses with the navigation
  * database's variation, so the cycle is the closer reference.
  */

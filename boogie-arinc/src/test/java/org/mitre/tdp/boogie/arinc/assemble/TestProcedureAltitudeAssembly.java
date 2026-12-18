@@ -159,15 +159,14 @@ class TestProcedureAltitudeAssembly {
 
   @Test
   void assemblyAttachesResolvedAltitudesDirectlyToTransitions() {
-    var assembler = assembler();
     var legs = List.of(leg().build());
-    Procedure missing = assembler.assemble(legs, List.of(), List.of()).findFirst().orElseThrow();
+    Procedure missing = assembler(List.of(), List.of()).assemble(legs).findFirst().orElseThrow();
     assertTrue(missing.msas().isEmpty());
     assertTrue(missing.taas().isEmpty());
     assertTrue(missing.transitions().iterator().next().msa().isEmpty());
     assertTrue(missing.transitions().iterator().next().taa().isEmpty());
     ArincMsa target = msa();
-    Procedure assembled = assembler.assemble(legs, List.of(target), List.of()).findFirst().orElseThrow();
+    Procedure assembled = assembler(List.of(target), List.of()).assemble(legs).findFirst().orElseThrow();
     Msa.Record<?> msa = assertInstanceOf(Msa.Record.class, assembled.transitions().iterator().next().msa().orElseThrow());
     assertSame(target, msa.datum());
     assertEquals(List.of(msa), assembled.msas());
@@ -179,14 +178,12 @@ class TestProcedureAltitudeAssembly {
   void altitudesApplyOnlyToReferencingTransitions() {
     ArincMsa msa = msa();
     ArincTaa taa = taa();
-    var assembler = assembler();
-    Procedure assembled = assembler.assemble(List.of(
+    Procedure assembled = assembler(List.of(msa), List.of(taa)).assemble(List.of(
         leg().transitionIdentifier("ENTRY").build(),
         leg().transitionIdentifier("ENTRY").sequenceNumber(20).pathTerm(PathTerminator.TF).centerFixIdentifier(null).build(),
         leg().transitionIdentifier("SECOND").build(),
         taaLeg().transitionIdentifier("OTHER").build(),
-        leg().transitionIdentifier("MISSING").centerFixMultipleCode("Z").build()),
-        List.of(msa), List.of(taa)).findFirst().orElseThrow();
+        leg().transitionIdentifier("MISSING").centerFixMultipleCode("Z").build())).findFirst().orElseThrow();
 
     assertEquals(4, assembled.transitions().size());
     Msa.Record<?> entryMsa = assertInstanceOf(Msa.Record.class, transition(assembled, "ENTRY").msa().orElseThrow());
@@ -204,13 +201,11 @@ class TestProcedureAltitudeAssembly {
 
   @Test
   void laterLegsDoNotSupplyAltitudeReferences() {
-    var assembler = assembler();
-    Procedure assembled = assembler.assemble(List.of(
+    Procedure assembled = assembler(List.of(msa()), List.of(taa())).assemble(List.of(
         leg().transitionIdentifier("MSA").centerFixIdentifier(null).build(),
         leg().transitionIdentifier("MSA").sequenceNumber(20).build(),
         taaLeg().transitionIdentifier("TAA").centerFixIdentifier(null).build(),
-        taaLeg().transitionIdentifier("TAA").sequenceNumber(20).build()),
-        List.of(msa()), List.of(taa())).findFirst().orElseThrow();
+        taaLeg().transitionIdentifier("TAA").sequenceNumber(20).build())).findFirst().orElseThrow();
     assertTrue(assembled.transitions().stream().allMatch(transition -> transition.msa().isEmpty() && transition.taa().isEmpty()));
     assertTrue(assembled.msas().isEmpty());
     assertTrue(assembled.taas().isEmpty());
@@ -220,10 +215,8 @@ class TestProcedureAltitudeAssembly {
   void embeddedMissedApproachRetainsItsOwnAltitudeReference() {
     ArincMsa msa = msa();
     ArincTaa taa = taa();
-    var assembler = assembler();
-    Procedure assembled = assembler.assemble(List.of(
-        leg().build(), taaLeg().sequenceNumber(20).waypointDescription("  M ").build()),
-        List.of(msa), List.of(taa)).findFirst().orElseThrow();
+    Procedure assembled = assembler(List.of(msa), List.of(taa)).assemble(List.of(
+        leg().build(), taaLeg().sequenceNumber(20).waypointDescription("  M ").build())).findFirst().orElseThrow();
     assertEquals(2, assembled.transitions().size());
     Transition common = assembled.transitions().stream()
         .filter(transition -> transition.transitionType() == TransitionType.COMMON).findFirst().orElseThrow();
@@ -260,10 +253,10 @@ class TestProcedureAltitudeAssembly {
             return leg;
           }
         };
-    var assembler = ProcedureAssembler.withStrategy(ArincDatabaseFactory.emptyTerminalAreaDatabase(),
-        ArincDatabaseFactory.emptyFixDatabase(), FixAssemblyStrategy.standard(), strategy);
     ArincMsa target = msa();
-    assertEquals(List.of(target), assembler.assemble(List.of(source), List.of(target), List.of()).findFirst().orElseThrow());
+    var assembler = ProcedureAssembler.withStrategy(ArincDatabaseFactory.emptyTerminalAreaDatabase(),
+        ArincDatabaseFactory.emptyFixDatabase(), FixAssemblyStrategy.standard(), strategy, List.of(target), List.of());
+    assertEquals(List.of(target), assembler.assemble(List.of(source)).findFirst().orElseThrow());
   }
 
   @Test
@@ -279,13 +272,13 @@ class TestProcedureAltitudeAssembly {
   }
 
   /** Magnetic MSA/TAA bearings convert with the owning airport's variation, so the fixtures include the airport. */
-  private static ProcedureAssembler<Procedure> assembler() {
+  private static ProcedureAssembler<Procedure> assembler(List<ArincMsa> msas, List<ArincTaa> taas) {
     ArincAirport airport = new ArincAirport.Builder().recordType(RecordType.S).customerAreaCode(CustomerAreaCode.USA)
         .sectionCode(SectionCode.P).airportIdentifier("TEST").airportIcaoRegion("K1")
         .latitude(40.0).longitude(-75.0).magneticVariation(-12.0).fileRecordNumber(1).lastUpdateCycle("2605").build();
     var terminal = ArincDatabaseFactory.newTerminalAreaDatabase(List.of(airport), List.of(), List.of(), List.of(), List.of(),
         List.of(), List.of(), List.of(), List.of(), List.of());
-    return ProcedureAssembler.standard(terminal, ArincDatabaseFactory.emptyFixDatabase());
+    return ProcedureAssembler.standard(terminal, ArincDatabaseFactory.emptyFixDatabase(), msas, taas);
   }
 
   private static ArincProcedureLeg.Builder leg() {

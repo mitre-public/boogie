@@ -35,7 +35,7 @@ As defined and implemented in Boogie, `ArincVersion.V19` tends to work reasonabl
 
 #### Lower-level access
 
-If you need direct access to the intermediate `ArincRecord` or typed model objects (e.g. to test a specific converter or build a custom pipeline), you can use `ArincRecordParser` and `ConvertingArincRecordConsumer` directly. `ArincRecordParser` operates on individual record strings, so you wire it to a file via a standard `BufferedReader`:
+If you need direct access to the intermediate `ArincRecord` or typed model objects (e.g. to test a specific converter or build a custom pipeline), you can use `ArincRecordParser` and `ConvertingArincRecordConsumer` directly. `ArincRecordParser` operates on individual record strings, so you wire it to a file via a standard `BufferedReader`. Feed the consumer in file order so continuation records join their primaries (see [Continuation records](#continuation-records)):
 ```java
 ArincRecordParser parser = ArincRecordParser.standard(ArincVersion.V19.specs());
 ConvertingArincRecordConsumer consumer = ArincRecordConverterFactory.consumerForVersion(ArincVersion.V19);
@@ -146,9 +146,10 @@ List<ArincProcedureLeg> allProcedureLegs;
 List<ArincMsa> allMsas;
 List<ArincTaa> allTaas;
 
-// because the conversion to a procedure involves an aggregation step internally - the assembler must be applied to all the available legs at once
-List<Procedure> procedures = ProcedureAssembler.standard(terminalDatabase, arincFixDatabase)
-    .assemble(allProcedureLegs, allMsas, allTaas).toList();
+// because the conversion to a procedure involves an aggregation step internally - the assembler must be applied to all the available legs at once;
+// the MSAs and TAAs are indexed once, when the assembler is built
+List<Procedure> procedures = ProcedureAssembler.standard(terminalDatabase, arincFixDatabase, allMsas, allTaas)
+    .assemble(allProcedureLegs).toList();
 
 // airway legs are sequenced by identifier and sequence number and split in accordance with the 424 airways sequencing logic
 List<ArincAirwayLeg> allAirwayLegs;
@@ -164,8 +165,8 @@ AirportAssembler airportAssembler = AirportAssembler.standard(terminalDatabase);
 // airport assembly is an automated lookup of related record types (e.g. runways) and so can be applied to one airport at a time
 List<Airport> airports = allAirports.stream().map(airportAssembler).toList();
 
-// all of VHF/NDB navaids and waypoint records can be converted to implementations of Fix records in Boogie, primarily this is adding modeled magnetic variations as a fallback for converting magnetic 
-// headings to true courses downstream
+// all of VHF/NDB navaids and waypoint records can be converted to implementations of Fix records in Boogie, carrying the
+// magnetic variation that procedure and airway assembly use to convert magnetic courses to true
 List<ArincVhfNavaid> allNdbNavaids;
 List<ArincNdbNavaid> allVhfNavaids;
 List<ArincWaypoint> allWaypoints;
@@ -179,15 +180,16 @@ List<Fix> fixes = Stream.concat(allNdbNavaids.stream(), allVhfNavaids.stream(), 
 The full and NAV parsers for V18–V22 support airport and heliport MSA (`PS`/`HS`) and TAA (`PK`/`HK`) primary records.
 TAA uses separate layouts for V18, V19–V20, and V21–V22. Choose the version matching the source: unlike most record types,
 TAA field positions change between these versions. Sector altitudes are exposed in feet, radii in nautical miles, and bearings
-in degrees with the record's magnetic/true indicator preserved. TAA sectors also retain their procedure-turn requirement.
+in true degrees; `Msa.trueBearings()` and `Taa.trueBearings()` keep the record's magnetic/true indicator. TAA sectors also retain their procedure-turn requirement.
 
 The oneshot parser exposes MSA and TAA through its assembled procedures. For a lower-level pipeline, get the source records
-from `ConvertingArincRecordConsumer.snapshot()` and pass them into the procedure assembler.
+from `ConvertingArincRecordConsumer.snapshot()` and pass them to the procedure assembler's factory.
 
 ```java
 ConvertedArincRecords parsed = consumer.snapshot();
-List<Procedure> procedures = ProcedureAssembler.standard(terminalDatabase, arincFixDatabase)
-    .assemble(parsed.arincProcedureLegs(), parsed.arincMsas(), parsed.arincTaas())
+List<Procedure> procedures = ProcedureAssembler.standard(terminalDatabase, arincFixDatabase,
+        parsed.arincMsas(), parsed.arincTaas())
+    .assemble(parsed.arincProcedureLegs())
     .toList();
 
 for (Procedure procedure : procedures) {
@@ -224,7 +226,7 @@ the hood constructs the concrete `Boogie{Airway, Fix, Procedure, Runway, Leg, et
 clients to inject their own construction logic.
 
 ```java
-/    // database implementations are still needed as above to dereference the appropriate objects from the 424
+// database implementations are still needed as above to dereference the appropriate objects from the 424
 ArincFixDatabase arincFixDatabase;
 ArincTerminalAreaDatabase terminalDatabase;
 
@@ -232,20 +234,22 @@ ArincTerminalAreaDatabase terminalDatabase;
 List<ArincProcedureLeg> procedureLegs = ...;
 
 // my custom Arinc{Waypoint, Navaid, Runway, etc.} -> "implements Fix" conversions
-FixAssemblyStrategy<MyCusstomFix> customStrategy = new MyCustomFixStrategy<>();
+FixAssemblyStrategy<MyCustomFix> customStrategy = new MyCustomFixStrategy<>();
 FixAssembler<MyCustomFix> myCustomFixAssembler = FixAssembler.withStrategy(customStrategy);
 
 // my composite procedure assembler with custom assembly logic
 // to see how the Boogie ones work see ArincToBoogieConverterFactory, these are the default injected ones used in the previous section
-ProcedureAssemblyStrategy<MyProcedure, MyTransition, MyCustomFix> customProcedureStrategy = new MyCustomProcedureStrategy();
-ProcedureAssembler<MyCustomThing> myCustomProcedureAssembler = ProcedureAssembler.withStrategy(
+ProcedureAssemblyStrategy<MyProcedure, MyTransition, MyLeg, MyCustomFix> customProcedureStrategy = new MyCustomProcedureStrategy();
+ProcedureAssembler<MyProcedure> myCustomProcedureAssembler = ProcedureAssembler.withStrategy(
     terminalDatabase,
     arincFixDatabase,
-    myCustomFixAssembler,
-    ""
+    customStrategy,
+    customProcedureStrategy,
+    allMsas,
+    allTaas
 );
 
-List<Procedure> procedures = myCustomProcedureAssembler.assemble(procedureLegs, allMsas, allTaas).toList();
+List<MyProcedure> procedures = myCustomProcedureAssembler.assemble(procedureLegs).toList();
 
 // similarly overridable things exist for the Airway and Airport assemblers - and are conceptually identical to the procedure one 
 // in terms of how they function
@@ -363,31 +367,42 @@ use case for is to navigate-to .... we require coordiantes in parsing. So runway
 
 ## True and magnetic references
 
+Assembled courses are true north (see the boogie-core README). The parsed records keep the published value as an
+`ArincCourse`, its degrees plus `TRUE` or `MAGNETIC`, and the assemblers convert it once.
+
 The standard assemblers retain an airport's magnetic/true indicator in `Airport.courseReference()`:
 `T` becomes `TRUE`, `M` becomes `MAGNETIC`, and a blank indicator remains empty (mixed or unspecified).
 This declaration is distinct from `T0000` in variation/declination fields, which denotes a true-oriented
-reference and is retained as zero rather than replaced by a modeled variation.
+reference and converts with zero variation rather than a modeled one.
 
 Runway bearings and procedure outbound courses ending in `T` are parsed in whole true degrees
 (`151T` means 151 degrees true; `1510` means 151.0 degrees before applying the airport declaration).
 An airport or heliport marked `T` supplies the true reference for its unsuffixed runway/procedure courses.
 An explicit trailing `T` is preserved even when the parent is magnetic, mixed, or unavailable.
-Procedure assembly applies this context to copies of the input leg records, leaving the source data intact.
+Custom record builders can use `ArincCourse.parse(record, fieldName)` to read a supported course field.
 
 For V20 through V22, the text parser also reads procedure design variation from SID, STAR, and approach primary
-extensions. The assembler uses a matching leg-level value or a consistent procedure-level value to supply both true
-and magnetic courses. `T0000` identifies a true-north procedure or leg. An AF boundary radial uses the recommended
-navaid's variation when available. The one-shot parser supplies the extensions automatically. When assembling parsed
-records directly, pass `ConvertedArincRecords.arincProcedureDesignVariations()` to the assembler factory.
+extensions; `T0000` identifies a true-north procedure or leg. The consumer joins each extension to the leg it follows, as
+`ArincProcedureLeg.procedureDesignVariation()`, so the assembler needs nothing extra.
 
-Custom record builders can use `ArincCourses.parse(record, fieldName)` to read a supported course field
-as an `Optional<Course>`. During assembly, `ArincCourses.withDefaultReference(course, reference)`
-applies the parent reference to an unsuffixed course while preserving an explicit `T`. This assigns
-the published reference without changing the numeric degrees.
+### Continuation records
 
-Use `Leg.outboundCourse()` to retain the reference through route expansion and conformance.
-`Runway.course()` preserves the published bearing and its reference. If assembly derives the bearing from
-reciprocal runway coordinates, it uses true north. The owning airport or heliport's magnetic variation
-resolves the other reference when available. `Leg.theta()` carries the published magnetic radial and uses
-the recommended navaid's variation when available. The inbound and outbound courses on an airway fix
-use that fix's variation. MSA and TAA sector bearings retain the record's declared reference.
+A continuation record repeats its primary record's columns up to the continuation record number (column 39 for procedures,
+column 22 for airports, terminal and enroute waypoints, runways, localizers and navaids). `ArincContinuations` reads that key from
+the raw text, without parsing. `ConvertingArincRecordConsumer` expects records in file order, where each continuation directly
+follows its primary: it converts the primary and its continuations together, and converts on its own any continuation the
+primary's model doesn't carry (such as airport primary extensions). If your records are not in file order, group them by
+`ArincContinuations.groupKey(rawRecord)` and sort each group by `ArincContinuations.continuationNumber(rawRecord)` first.
+
+A magnetic course converts with the first variation available, in this order:
+
+| Course | Variation |
+|---|---|
+| Procedure leg outbound course, and an RF leg's inbound course | procedure design variation, then the recommended navaid's, then the airport's, then the leg's fix's |
+| Procedure leg theta (cols 63-66) | the recommended navaid's |
+| MSA and TAA sector bearings | procedure design variation, then the airport's |
+| Runway bearing | the airport's, else the model at the runway end; a bearing derived from the runway ends is already true |
+| Airway inbound and outbound courses | the leg's fix's |
+
+On an RF leg, cols 63-66 hold the inbound tangential track, not a theta, so it becomes `Leg.inboundCourse()`.
+If no variation in the list is available, the procedure or airway is logged and skipped.MSA and TAA sector bearings retain the record's declared reference.

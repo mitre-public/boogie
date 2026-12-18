@@ -53,8 +53,8 @@ public final class ArincProcedureAltitudeDatabase {
   }
 
   private Stream<ArincTaa> taaMatches(ArincProcedureLeg leg) {
-    TaaKey key = new TaaKey(new ArincKey(leg.airportIdentifier(), leg.airportIcaoRegion(), leg.sectionCode(), null),
-        leg.sidStarIdentifier(), leg.centerFixIdentifier().orElseThrow(), leg.centerFixMultipleCode().orElseThrow().strip());
+    TaaKey key = new TaaKey(new ArincKey(leg.airportHeliportIdentifier(), leg.airportIcaoRegion(), leg.sectionCode(), null),
+        leg.sidStarApproachIdentifier(), leg.centerFixIdentifier().orElseThrow(), leg.centerFixMultipleCode().orElseThrow().strip());
     return taas.getOrDefault(key, List.of()).stream()
         .filter(taa -> matchesWhenSpecified(taa.procedureDesignAircraftCategoryOrType().map(Enum::name), leg.categoryOrType()))
         .filter(taa -> matchesWhenSpecified(taa.routeTypeQualifier1(), leg.routeTypeQualifier1()))
@@ -67,7 +67,7 @@ public final class ArincProcedureAltitudeDatabase {
         .filter(source -> source.centerFixIcaoRegion().filter(region -> !region.isBlank()).isPresent())
         .filter(source -> source.centerFixSectionCode().isPresent())
         .map(source -> new Key(
-            new ArincKey(source.airportIdentifier(), source.airportIcaoRegion(), source.sectionCode(), null),
+            new ArincKey(source.airportHeliportIdentifier(), source.airportIcaoRegion(), source.sectionCode(), null),
             new ArincKey(source.centerFixIdentifier().orElseThrow(), source.centerFixIcaoRegion().orElseThrow(),
                 source.centerFixSectionCode().orElseThrow(), source.centerFixSubSectionCode().orElse("").strip()),
             source.centerFixMultipleCode().orElse("").strip()));
@@ -77,7 +77,7 @@ public final class ArincProcedureAltitudeDatabase {
     return (leg.sectionCode() == SectionCode.P || leg.sectionCode() == SectionCode.H)
         && leg.subSectionCode().filter(code -> List.of("D", "E", "F").contains(code)).isPresent()
         && leg.pathTerm() != PathTerminator.RF
-        && !leg.airportIdentifier().isBlank()
+        && !leg.airportHeliportIdentifier().isBlank()
         && !leg.airportIcaoRegion().isBlank()
         && leg.centerFixIdentifier().filter(identifier -> !identifier.isBlank()).isPresent();
   }

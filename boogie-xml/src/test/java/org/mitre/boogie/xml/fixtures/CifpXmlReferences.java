@@ -103,7 +103,7 @@ final class CifpXmlReferences {
 
   String procedureField(ArincProcedureLeg source, String fieldName) {
     ProcedureRecordKey key = new ProcedureRecordKey(source.sectionCode().name() + source.subSectionCode().orElseThrow(),
-        clean(source.airportIdentifier()), clean(source.airportIcaoRegion()), clean(source.sidStarIdentifier()),
+        clean(source.airportHeliportIdentifier()), clean(source.airportIcaoRegion()), clean(source.sidStarApproachIdentifier()),
         source.fileRecordNumber());
     return rawField(procedureRecords.get(key), fieldName);
   }
