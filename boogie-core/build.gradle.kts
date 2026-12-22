@@ -1,6 +1,6 @@
 plugins {
     id("java-conventions")
-    id("com.vanniktech.maven.publish.base") version "0.34.0"
+    id("com.vanniktech.maven.publish.base") version "0.37.0"
 }
 
 dependencies {
