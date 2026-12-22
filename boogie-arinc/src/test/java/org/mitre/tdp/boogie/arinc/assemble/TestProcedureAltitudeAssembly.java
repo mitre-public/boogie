@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.mitre.tdp.boogie.Fix;
+import org.mitre.tdp.boogie.LevelsOfService;
 import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.Msa;
 import org.mitre.tdp.boogie.PathTerminator;
@@ -241,7 +242,7 @@ class TestProcedureAltitudeAssembly {
 
           @Override
           public ArincMsa convertTransition(ArincProcedureLeg representative,
-              TransitionType transitionType, List<ArincProcedureLeg> legs, ArincMsa msa, ArincTaa taa, MagneticVariation procedureDesignMagneticVariation, MagneticVariation airportMagneticVariation) {
+              TransitionType transitionType, List<ArincProcedureLeg> legs, ArincMsa msa, ArincTaa taa, LevelsOfService levelsOfService, MagneticVariation procedureDesignMagneticVariation, MagneticVariation airportMagneticVariation) {
             assertSame(source, representative);
             assertEquals(List.of(source), legs);
             assertNull(taa);

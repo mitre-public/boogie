@@ -35,14 +35,12 @@ public final class SpeedLimitToRange implements BiFunction<String, Double, Range
       return Range.all();
     }
 
-    if (speedLimitDescription.trim().isEmpty() || "@".equals(speedLimitDescription)) {
-      return Range.closed(speedLimit, speedLimit);
-    } else if ("+".equals(speedLimitDescription)) {
-      return Range.atLeast(speedLimit);
-    } else if ("-".equals(speedLimitDescription)) {
-      return Range.atMost(speedLimit);
-    } else {
-      throw new IllegalArgumentException("Unknown SpeedLimitDescription: ".concat(speedLimitDescription));
-    }
+    // A blank description means "at", like "@".
+    return switch (speedLimitDescription.isBlank() ? "@" : speedLimitDescription) {
+      case "@" -> Range.closed(speedLimit, speedLimit);
+      case "+" -> Range.atLeast(speedLimit);
+      case "-" -> Range.atMost(speedLimit);
+      default -> throw new IllegalArgumentException("Unknown SpeedLimitDescription: ".concat(speedLimitDescription));
+    };
   }
 }

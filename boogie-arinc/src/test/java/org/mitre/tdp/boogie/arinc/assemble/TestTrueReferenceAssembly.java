@@ -84,7 +84,8 @@ class TestTrueReferenceAssembly {
   }
 
   @Test
-  void honorsTrueNorthDesignVariationOnAnUnmarkedCourse() {
+  void trueNorthDesignVariationLeavesAnUnmarkedCourseUnchanged() {
+    // T000 is a zero variation, so the unmarked (magnetic) course converts to the same degrees true.
     String first = N15.get(0).substring(0, 70) + "3500" + N15.get(0).substring(74);
     var legs = assembleV22(List.of(first, extension(first, "T0000P")));
 
@@ -126,9 +127,13 @@ class TestTrueReferenceAssembly {
     );
   }
 
+  /**
+   * Only the course's own T suffix marks it true (ARINC 424 5.165): the airport's indicator summarizes its courses, it never
+   * reinterprets an unmarked one.
+   */
   @ParameterizedTest
-  @CsvSource({"T,3500,350.0", "M,3500,2.0", "M,350T,350.0", "MIXED,3500,2.0", "MIXED,350T,350.0"})
-  void appliesAirportReferenceWithoutMutatingSource(String indicator, String course, double expected) {
+  @CsvSource({"T,3500,2.0", "T,350T,350.0", "M,3500,2.0", "M,350T,350.0", "MIXED,3500,2.0", "MIXED,350T,350.0"})
+  void onlyTheCourseSuffixMarksItTrue(String indicator, String course, double expected) {
     ArincAirport airport = airport().toBuilder()
         .magneticTrueIndicator(indicator.equals("MIXED") ? null : MagneticTrueIndicator.valueOf(indicator))
         .magneticVariation(12.0)
@@ -136,13 +141,9 @@ class TestTrueReferenceAssembly {
     String raw = N15.get(0);
     // Without its navaid the leg's magnetic course falls back to the airport's variation.
     ArincProcedureLeg source = withoutNavaid(parse(raw.substring(0, 70) + course + raw.substring(74)));
-    ArincCourse original = source.outboundCourse().orElseThrow();
     Leg result = assemble(List.of(source), List.of(airport), List.of()).get(0);
 
-    assertAll(
-        () -> assertEquals(expected, result.outboundCourse().orElseThrow().inDegrees(), 1e-9),
-        () -> assertEquals(original, source.outboundCourse().orElseThrow())
-    );
+    assertEquals(expected, result.outboundCourse().orElseThrow().inDegrees(), 1e-9);
   }
 
   @Test
@@ -176,7 +177,7 @@ class TestTrueReferenceAssembly {
   }
 
   @Test
-  void heliportReferenceAppliesOnlyToHeliportProcedures() {
+  void eachSectionUsesItsOwnAirportOrHeliportVariation() {
     ArincHeliport heliport = ArincHeliport.builder()
         .recordType(RecordType.S).customerAreaCode(CustomerAreaCode.CAN).sectionCode(SectionCode.H)
         .heliportIdentifier("CYYH").heliportIcaoRegion("CY")
@@ -184,12 +185,14 @@ class TestTrueReferenceAssembly {
         .fileRecordNumber(1).cycleDate("2605").build();
     ArincProcedureLeg source = withoutNavaid(parse(N15.get(0))).toBuilder().outboundCourse(ArincCourse.magnetic(125.0)).build();
     ArincProcedureLeg helicopterLeg = source.toBuilder().sectionCode(SectionCode.H).build();
-    // The same-named airport is magnetic with 12 degrees east, so the airport leg's course converts with it.
+    // The same-named airport publishes 12 degrees east; the heliport publishes none, so its variation is modeled for its cycle.
     ArincAirport airport = airport().toBuilder().magneticTrueIndicator(MagneticTrueIndicator.M).magneticVariation(12.0).build();
     Course airportCourse = TrueCourses.fromMagnetic(125.0, MagneticVariation.ofDegrees(12.0));
+    Course heliportCourse = TrueCourses.fromMagnetic(125.0,
+        MagneticVariation.from(heliport.latitude(), heliport.longitude(), AiracCycle.startDate("2605")));
     assertAll(
         () -> assertEquals(Optional.of(airportCourse), assemble(List.of(source), List.of(airport), List.of(heliport)).get(0).outboundCourse()),
-        () -> assertEquals(Optional.of(Course.ofDegrees(125.0)), assemble(List.of(helicopterLeg), List.of(airport), List.of(heliport)).get(0).outboundCourse())
+        () -> assertEquals(Optional.of(heliportCourse), assemble(List.of(helicopterLeg), List.of(airport), List.of(heliport)).get(0).outboundCourse())
     );
 
     // P and H records may share a procedure group; either section may be encountered first.
@@ -198,7 +201,7 @@ class TestTrueReferenceAssembly {
           .map(Leg::outboundCourse).toList();
       assertAll(
           () -> assertEquals(2, courses.size()),
-          () -> assertTrue(courses.containsAll(List.of(Optional.of(airportCourse), Optional.of(Course.ofDegrees(125.0)))))
+          () -> assertTrue(courses.containsAll(List.of(Optional.of(airportCourse), Optional.of(heliportCourse))))
       );
     }
   }

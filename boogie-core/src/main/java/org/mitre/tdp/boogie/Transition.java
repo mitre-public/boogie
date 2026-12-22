@@ -91,6 +91,12 @@ public interface Transition {
    */
   Optional<Taa> taa();
 
+  /**
+   * The authorized levels of service of a final approach transition. Empty for every other transition, and for a final approach
+   * whose source doesn't provide them. When an approach has one final per aircraft category, each final carries its own.
+   */
+  Optional<LevelsOfService> levelsOfService();
+
   void accept(Visitor visitor);
 
   /**
@@ -118,6 +124,8 @@ public interface Transition {
 
     private final Taa taa;
 
+    private final LevelsOfService levelsOfService;
+
     private int hashCode;
 
     private Standard(Builder builder) {
@@ -127,6 +135,7 @@ public interface Transition {
       this.categoryOrTypes = builder.categoryOrTypes;
       this.msa = builder.msa;
       this.taa = builder.taa;
+      this.levelsOfService = builder.levelsOfService;
     }
 
     @Override
@@ -159,6 +168,11 @@ public interface Transition {
       return ofNullable(taa);
     }
 
+    @Override
+    public Optional<LevelsOfService> levelsOfService() {
+      return ofNullable(levelsOfService);
+    }
+
     public Builder toBuilder() {
       return new Builder()
           .transitionIdentifier(transitionIdentifier)
@@ -166,7 +180,8 @@ public interface Transition {
           .legs(legs)
           .categoryOrTypes(categoryOrTypes)
           .msa(msa)
-          .taa(taa);
+          .taa(taa)
+          .levelsOfService(levelsOfService);
     }
 
     @Override
@@ -188,7 +203,8 @@ public interface Transition {
           && Objects.equals(legs, standard.legs)
           && Objects.equals(categoryOrTypes, standard.categoryOrTypes)
           && Objects.equals(msa, standard.msa)
-          && Objects.equals(taa, standard.taa);
+          && Objects.equals(taa, standard.taa)
+          && Objects.equals(levelsOfService, standard.levelsOfService);
     }
 
     @Override
@@ -200,7 +216,7 @@ public interface Transition {
     }
 
     private int computeHashCode() {
-      return Objects.hash(transitionIdentifier, transitionType, legs, categoryOrTypes, msa, taa);
+      return Objects.hash(transitionIdentifier, transitionType, legs, categoryOrTypes, msa, taa, levelsOfService);
     }
 
     @Override
@@ -212,6 +228,7 @@ public interface Transition {
           ", categoryOrTypes=" + categoryOrTypes +
           ", msa=" + msa +
           ", taa=" + taa +
+          ", levelsOfService=" + levelsOfService +
           '}';
     }
 
@@ -228,6 +245,8 @@ public interface Transition {
       private Msa msa;
 
       private Taa taa;
+
+      private LevelsOfService levelsOfService;
 
       private Builder() {
       }
@@ -276,6 +295,14 @@ public interface Transition {
 
       public Builder taa(Taa taa) {
         this.taa = taa;
+        return this;
+      }
+
+      /**
+       * The final approach's levels of service; {@code null} for none.
+       */
+      public Builder levelsOfService(LevelsOfService levelsOfService) {
+        this.levelsOfService = levelsOfService;
         return this;
       }
 
@@ -330,6 +357,11 @@ public interface Transition {
     @Override
     public Optional<Taa> taa() {
       return delegate.taa();
+    }
+
+    @Override
+    public Optional<LevelsOfService> levelsOfService() {
+      return delegate.levelsOfService();
     }
 
     @Override

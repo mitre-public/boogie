@@ -1,5 +1,6 @@
 package org.mitre.tdp.boogie.arinc.assemble;
 
+import static java.util.Objects.nonNull;
 import static java.util.Optional.ofNullable;
 
 import java.util.Collection;
@@ -34,15 +35,14 @@ final class RunwayAssembly {
             : Stream.of(pair, new RunwayPair(pair.otherEnd(), pair.thisRunway())));
   }
 
-  static Runway.Standard standardRunway(ArincRunway origin, ArincRunway reciprocal, @Nullable MagneticVariation magneticVariation,
-      @Nullable MagneticTrueIndicator airportReference) {
+  static Runway.Standard standardRunway(ArincRunway origin, ArincRunway reciprocal, @Nullable MagneticVariation magneticVariation, @Nullable MagneticTrueIndicator airportReference) {
     CourseReference defaultReference = ofNullable(airportReference)
         .flatMap(MagneticTrueIndicator::courseReference)
         .orElse(CourseReference.MAGNETIC);
 
     // A published bearing uses the airport's variation, else the approximate model at the runway end.
     Optional<Course> course = origin.runwayBearing()
-        .map(bearing -> bearing.withDefaultReference(defaultReference).toTrue(magneticVariation != null ? magneticVariation
+        .map(bearing -> bearing.withDefaultReference(defaultReference).toTrue(() -> nonNull(magneticVariation) ? magneticVariation
             : MagneticVariation.ofDegrees(Declinations.declination(origin.latitude(), origin.longitude(), AiracCycle.startDate(origin.lastUpdateCycle())))))
         .or(() -> ofNullable(reciprocal).map(runway -> courseBetween(origin, runway)));
 

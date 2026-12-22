@@ -139,7 +139,7 @@ class TestArincFixDatabase {
         .airwayLegConverter(new AirwayLegConverter())
         .localizerGlideSlopeConverter(new LocalizerGlideSlopeConverter())
         .ndbNavaidConverter(new NdbNavaidConverter())
-        .procedureLegConverter(new ProcedureLegConverter())
+        .procedureLegConverter(new ProcedureLegConverter()::builder)
         .runwayConverter(new RunwayConverter())
         .vhfNavaidConverter(new VhfNavaidConverter())
         .waypointConverter(new WaypointConverter())

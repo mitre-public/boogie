@@ -16,6 +16,13 @@ public final class ProcedureLegConverter implements Function<ArincRecord, Option
   private static final Predicate<ArincRecord> isInvalidRecord = new ProcedureLegValidator().negate();
   @Override
   public Optional<ArincProcedureLeg> apply(ArincRecord arincRecord) {
+    return builder(arincRecord).map(ArincProcedureLeg.Builder::build);
+  }
+
+  /**
+   * The leg's builder, left open so its continuations can be joined before it is built.
+   */
+  public Optional<ArincProcedureLeg.Builder> builder(ArincRecord arincRecord) {
     requireNonNull(arincRecord, "Input ArincRecord cannot be null.");
 
     if (isInvalidRecord.test(arincRecord)) {
@@ -29,6 +36,6 @@ public final class ProcedureLegConverter implements Function<ArincRecord, Option
         .categoryOrType(categoryOrType.map(Enum::name).orElse(null))
         .legInboundOutboundIndicator(legInboundOutboundIndicator.orElse(null));
 
-    return Optional.of(builder.build());
+    return Optional.of(builder);
   }
 }

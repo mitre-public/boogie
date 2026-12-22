@@ -1,12 +1,16 @@
 package org.mitre.boogie.xml.v23_4.convert;
 
+import java.util.Objects;
 import java.util.Optional;
 
 import org.mitre.boogie.xml.v23_4.generated.ApproachRoute;
 import org.mitre.boogie.xml.v23_4.generated.ApproachTransition;
 import org.mitre.boogie.xml.v23_4.generated.FinalApproach;
+import org.mitre.boogie.xml.v23_4.generated.LevelOfServiceAuthorized;
+import org.mitre.boogie.xml.v23_4.generated.LevelOfServiceName;
 import org.mitre.boogie.xml.v23_4.generated.MissedApproach;
 import org.mitre.boogie.xml.v23_4.generated.ProcedureRoute;
+import org.mitre.boogie.xml.v23_4.generated.RnpLevelOfService;
 import org.mitre.boogie.xml.v23_4.generated.RouteQualifications;
 import org.mitre.boogie.xml.v23_4.generated.SidCommonRoute;
 import org.mitre.boogie.xml.v23_4.generated.SidEnrouteTransition;
@@ -89,15 +93,20 @@ final class ProcedureRouteFieldsConverter {
   private static ProcedureRouteFields.Builder applyFinalApproachFields(ProcedureRouteFields.Builder builder, FinalApproach fa) {
     return builder
         .fasBlockProvided(Optional.ofNullable(fa.getFasBlockProvided()).map(Enum::name).orElse(null))
-        .fasBlockProvidedLevelOfServiceName(Optional.ofNullable(fa.getFasBlockProvidedLevelOfServiceName()).map(Enum::name).orElse(null))
+        .fasBlockProvidedLevelOfServiceName(Optional.ofNullable(fa.getFasBlockProvidedLevelOfServiceName()).map(LevelOfServiceName::value).orElse(null))
         .isRemoteAltimeterRestricted(fa.isIsRemoteAltimeterRestricted())
         .lnavAuthorizedForSbas(Optional.ofNullable(fa.getLnavAuthorizedForSbas()).map(Enum::name).orElse(null))
-        .lnavLevelOfServiceName(Optional.ofNullable(fa.getLnavLevelOfServiceName()).map(Enum::name).orElse(null))
+        .lnavLevelOfServiceName(Optional.ofNullable(fa.getLnavLevelOfServiceName()).map(LevelOfServiceName::value).orElse(null))
         .lnavVnavAuthorizedForSbas(Optional.ofNullable(fa.getLnavVnavAuthorizedForSbas()).map(Enum::name).orElse(null))
-        .lnavVnavLevelOfServiceName(Optional.ofNullable(fa.getLnavVnavLevelOfServiceName()).map(Enum::name).orElse(null))
+        .lnavVnavLevelOfServiceName(Optional.ofNullable(fa.getLnavVnavLevelOfServiceName()).map(LevelOfServiceName::value).orElse(null))
         .procedureTch(fa.getProcedureTch())
         .glideSlopeInterceptAltitude(fa.getGlideSlopeInterceptAltitude())
         .baroVnavNotAuthorized(fa.isBaroVnavNotAuthorized())
+        .authorizedRnpLevelsOfService(fa.getRnpLos().stream()
+            .filter(los -> LevelOfServiceAuthorized.AUTHORIZED.equals(los.getRnpAuthorized()))
+            .map(RnpLevelOfService::getRnpValue)
+            .filter(Objects::nonNull)
+            .toList())
         .taaRef(Optional.ofNullable(fa.getTaaRef()).map(Object::toString).orElse(null));
   }
 }

@@ -385,6 +385,17 @@ For V20 through V22, the text parser also reads procedure design variation from 
 extensions; `T0000` identifies a true-north procedure or leg. The consumer joins each extension to the leg it follows, as
 `ArincProcedureLeg.procedureDesignVariation()`, so the assembler needs nothing extra.
 
+For every version, the text parser also reads an approach's Procedure Data Continuation (application type `W`, 424 section
+4.1.9.5), which the consumer joins to the final approach fix leg as `ArincProcedureLeg.levelsOfService()`. The assembled final
+approach `Transition` carries it as a sealed `LevelsOfService`, by the kind of approach:
+
+- `RnpApch` (e.g. RNAV (GPS)): the authorized lines of minima as published (`LPV`, `LPV200`, `LP`, `LNAV/VNAV`, `LNAV`), plus the
+  remote altimeter (5.308) and Baro-VNAV not authorized (5.155) flags, which restrict LNAV/VNAV.
+- `RnpAr`: the authorized RNP values in nm, least restrictive first.
+
+Levels of service that are not authorized are left out. An approach with one final per aircraft category has levels of service on
+each final.
+
 ### Continuation records
 
 A continuation record repeats its primary record's columns up to the continuation record number (column 39 for procedures,

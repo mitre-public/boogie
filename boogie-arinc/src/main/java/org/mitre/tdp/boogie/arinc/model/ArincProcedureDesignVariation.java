@@ -1,8 +1,6 @@
 package org.mitre.tdp.boogie.arinc.model;
 
 import static java.util.Objects.requireNonNull;
-import static org.mitre.tdp.boogie.arinc.v20.ProcedurePrimaryExtensionSpec.SCOPE_FIELD;
-import static org.mitre.tdp.boogie.arinc.v20.ProcedurePrimaryExtensionSpec.VARIATION_FIELD;
 
 import java.io.Serializable;
 import java.util.Optional;
@@ -30,7 +28,7 @@ public record ArincProcedureDesignVariation(Scope scope, MagneticVariation varia
   }
 
   public static boolean isExtension(ArincRecord record) {
-    return record.specForField(VARIATION_FIELD).isPresent();
+    return record.specForField("procedureDesignMagVar").isPresent();
   }
 
   /**
@@ -40,11 +38,10 @@ public record ArincProcedureDesignVariation(Scope scope, MagneticVariation varia
     if (!isExtension(record)) {
       return Optional.empty();
     }
-    return record.<String>optionalField(SCOPE_FIELD)
-        .filter(scope -> scope.equals("P") || scope.equals("L"))
-        .flatMap(scope -> record.<Double>optionalField(VARIATION_FIELD)
+    return record.<String>optionalField("procedureDesignMagVarIndicator")
+        .flatMap(scope -> record.<Double>optionalField("procedureDesignMagVar")
             .filter(degrees -> Math.abs(degrees) <= 180.0)
             .map(degrees -> new ArincProcedureDesignVariation("P".equals(scope) ? Scope.PROCEDURE : Scope.LEG,
-                MagneticVariation.ofDegrees(degrees), record.rawField(VARIATION_FIELD).charAt(0) == 'T')));
+                MagneticVariation.ofDegrees(degrees), record.rawField("procedureDesignMagVar").charAt(0) == 'T')));
   }
 }

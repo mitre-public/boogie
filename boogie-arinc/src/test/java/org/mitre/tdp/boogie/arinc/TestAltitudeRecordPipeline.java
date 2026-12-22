@@ -18,6 +18,7 @@ import org.mitre.tdp.boogie.Taa;
 import org.mitre.tdp.boogie.arinc.model.ArincMsa;
 import org.mitre.tdp.boogie.arinc.model.ArincRecordConverterFactory;
 import org.mitre.tdp.boogie.arinc.model.ArincTaa;
+import org.mitre.tdp.boogie.arinc.model.ConvertedArincRecords;
 import org.mitre.tdp.boogie.util.TrueCourses;
 
 class TestAltitudeRecordPipeline {
@@ -27,16 +28,14 @@ class TestAltitudeRecordPipeline {
 
   @ParameterizedTest
   @EnumSource(value = ArincVersion.class, names = "V18_AIRSPACE", mode = EnumSource.Mode.EXCLUDE)
-  void msaReachesMapperAndSnapshot(ArincVersion version) {
+  void msaReachesSnapshot(ArincVersion version) {
     String raw = msa();
     ArincRecord record = ArincRecordParser.standard(version.specs()).parse(raw).orElseThrow();
-    var mapper = ArincRecordConverterFactory.mapperForVersion(version);
     var consumer = ArincRecordConverterFactory.consumerForVersion(version);
     consumer.accept(record);
     consumer.accept(record);
     var snapshot = consumer.snapshot();
-    var mapped = assertInstanceOf(ArincMsa.class, mapper.apply(record).orElseThrow());
-    assertEquals(List.of(mapped), snapshot.arincMsas());
+    assertEquals(1, snapshot.arincMsas().size(), "A repeated MSA is kept once");
     assertThrows(UnsupportedOperationException.class, () -> snapshot.arincMsas().clear());
 
     var output = OneshotRecordParser.standard(version).assembleFrom(stream(raw));
@@ -49,9 +48,7 @@ class TestAltitudeRecordPipeline {
     StringBuilder leg = new StringBuilder("SUSAP KJFKK6FV13R  V      010ASALTK6EA1E  D    IF CRI K6      22480060        D     03000     18000                 3 DS   154932004");
     put(leg, 107, "RW13RAK6PG");
     String raw = msa();
-    ArincRecord record = ArincRecordParser.standard(ArincVersion.V18.specs()).parse(raw).orElseThrow();
-    var mapped = assertInstanceOf(ArincMsa.class,
-        ArincRecordConverterFactory.mapperForVersion(ArincVersion.V18).apply(record).orElseThrow());
+    ArincMsa mapped = converted(ArincVersion.V18, raw).arincMsas().getFirst();
     // The airport record supplies the variation for the leg's magnetic theta.
     var output = OneshotRecordParser.standard(ArincVersion.V18).assembleFrom(stream(KJFK + "\n" + CRI + "\n" + leg + "\n" + raw));
     Procedure procedure = output.procedures().iterator().next();
@@ -70,16 +67,16 @@ class TestAltitudeRecordPipeline {
 
   @ParameterizedTest
   @EnumSource(value = ArincVersion.class, names = "V18_AIRSPACE", mode = EnumSource.Mode.EXCLUDE)
-  void taaReachesMapperSnapshotAndAssembledProcedure(ArincVersion version) {
+  void taaReachesSnapshotAndAssembledProcedure(ArincVersion version) {
     String raw = taa(version);
     var parser = ArincRecordParser.standard(version.specs());
     var record = parser.parse(raw).orElseThrow();
     var consumer = ArincRecordConverterFactory.consumerForVersion(version);
     consumer.accept(record);
     consumer.accept(record);
-    var mapped = assertInstanceOf(ArincTaa.class,
-        ArincRecordConverterFactory.mapperForVersion(version).apply(record).orElseThrow());
-    assertEquals(List.of(mapped), consumer.snapshot().arincTaas());
+    List<ArincTaa> taas = consumer.snapshot().arincTaas();
+    assertEquals(1, taas.size(), "A repeated TAA is kept once");
+    ArincTaa mapped = taas.getFirst();
 
     StringBuilder leg = new StringBuilder("SUSAP KJFKK6FV13R  V      010ASALTK6EA1E  D    IF CRI K6      22480060        D     03000     18000                 3 DS   154932004");
     put(leg, 107, "IAFIXC    ");
@@ -103,6 +100,12 @@ class TestAltitudeRecordPipeline {
   @Test
   void airspaceOnlyVersionDoesNotParseAltitudeRecords() {
     assertTrue(ArincRecordParser.standard(ArincVersion.V18_AIRSPACE.specs()).parse(msa()).isEmpty());
+  }
+
+  private static ConvertedArincRecords converted(ArincVersion version, String raw) {
+    var consumer = ArincRecordConverterFactory.consumerForVersion(version);
+    consumer.accept(ArincRecordParser.standard(version.specs()).parse(raw).orElseThrow());
+    return consumer.snapshot();
   }
 
   private static ByteArrayInputStream stream(String value) {

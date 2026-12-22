@@ -1,5 +1,6 @@
 package org.mitre.boogie.xml.model;
 
+import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -90,6 +91,7 @@ public final class ArincTransition {
   private final Long procedureTch;
   private final Integer glideSlopeInterceptAltitude;
   private final Boolean baroVnavNotAuthorized;
+  private final List<BigDecimal> authorizedRnpLevelsOfService;
 
   private ArincTransition(Builder builder) {
     this.baseInfo = builder.baseInfo;
@@ -138,6 +140,7 @@ public final class ArincTransition {
     this.procedureTch = builder.procedureTch;
     this.glideSlopeInterceptAltitude = builder.glideSlopeInterceptAltitude;
     this.baroVnavNotAuthorized = builder.baroVnavNotAuthorized;
+    this.authorizedRnpLevelsOfService = builder.authorizedRnpLevelsOfService == null ? List.of() : List.copyOf(builder.authorizedRnpLevelsOfService);
   }
 
   public static Builder builder() {
@@ -328,6 +331,13 @@ public final class ArincTransition {
     return Optional.ofNullable(baroVnavNotAuthorized);
   }
 
+  /**
+   * The RNP values (nm) of the final approach's authorized RNP levels of service, least restrictive first; empty when none.
+   */
+  public List<BigDecimal> authorizedRnpLevelsOfService() {
+    return authorizedRnpLevelsOfService;
+  }
+
   @Override
   public boolean equals(Object o) {
     if (this == o) {
@@ -382,7 +392,8 @@ public final class ArincTransition {
         && Objects.equals(lnavVnavLevelOfServiceName, that.lnavVnavLevelOfServiceName)
         && Objects.equals(procedureTch, that.procedureTch)
         && Objects.equals(glideSlopeInterceptAltitude, that.glideSlopeInterceptAltitude)
-        && Objects.equals(baroVnavNotAuthorized, that.baroVnavNotAuthorized);
+        && Objects.equals(baroVnavNotAuthorized, that.baroVnavNotAuthorized)
+        && Objects.equals(authorizedRnpLevelsOfService, that.authorizedRnpLevelsOfService);
   }
 
   @Override
@@ -396,7 +407,7 @@ public final class ArincTransition {
         isTfOverlay, taaRef, fasBlockProvided, fasBlockProvidedLevelOfServiceName,
         isRemoteAltimeterRestricted, lnavAuthorizedForSbas, lnavLevelOfServiceName,
         lnavVnavAuthorizedForSbas, lnavVnavLevelOfServiceName, procedureTch,
-        glideSlopeInterceptAltitude, baroVnavNotAuthorized);
+        glideSlopeInterceptAltitude, baroVnavNotAuthorized, authorizedRnpLevelsOfService);
   }
 
   @Override
@@ -458,6 +469,7 @@ public final class ArincTransition {
     private Long procedureTch;
     private Integer glideSlopeInterceptAltitude;
     private Boolean baroVnavNotAuthorized;
+    private List<BigDecimal> authorizedRnpLevelsOfService;
 
     private Builder() {
     }
@@ -689,6 +701,11 @@ public final class ArincTransition {
 
     public Builder baroVnavNotAuthorized(Boolean baroVnavNotAuthorized) {
       this.baroVnavNotAuthorized = baroVnavNotAuthorized;
+      return this;
+    }
+
+    public Builder authorizedRnpLevelsOfService(List<BigDecimal> authorizedRnpLevelsOfService) {
+      this.authorizedRnpLevelsOfService = authorizedRnpLevelsOfService;
       return this;
     }
 

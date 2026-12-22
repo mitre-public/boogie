@@ -5,8 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
-import org.mitre.caasd.commons.LatLong;
-import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.arinc.model.ArincProcedureLeg;
 import org.mitre.tdp.boogie.util.UnresolvedCourseException;
@@ -21,20 +19,11 @@ class TestProcedureCourseVariations {
       .fileRecordNumber(1).sequenceNumber(10).sidStarIdentifier("R04").airportIdentifier("KABC").airportIcaoRegion("K6")
       .build();
 
-  private static Fix navaid(MagneticVariation variation) {
-    return Fix.builder().fixIdentifier("ABC").latLong(LatLong.of(40., -75.)).magneticVariation(variation).build();
-  }
-
-  private static final Fix NAVAID_FIX = navaid(NAVAID);
-  private static final Fix NAVAID_WITHOUT_VARIATION = navaid(null);
-
   @Test
   void pathPrefersDesignThenNavaidThenAirport() {
     assertAll(
-        () -> assertEquals(DESIGN, ProcedureCourseVariations.path(LEG, DESIGN, NAVAID_FIX, AIRPORT)),
-        () -> assertEquals(NAVAID, ProcedureCourseVariations.path(LEG, null, NAVAID_FIX, AIRPORT)),
-        () -> assertThrows(IllegalStateException.class, () -> ProcedureCourseVariations.path(LEG, null, NAVAID_WITHOUT_VARIATION, AIRPORT),
-            "a resolved navaid without variation is bad data, not a reason to fall back"),
+        () -> assertEquals(DESIGN, ProcedureCourseVariations.path(LEG, DESIGN, NAVAID, AIRPORT)),
+        () -> assertEquals(NAVAID, ProcedureCourseVariations.path(LEG, null, NAVAID, AIRPORT)),
         () -> assertEquals(AIRPORT, ProcedureCourseVariations.path(LEG, null, null, AIRPORT)),
         () -> assertThrows(UnresolvedCourseException.class, () -> ProcedureCourseVariations.path(LEG, null, null, null))
     );
@@ -43,8 +32,7 @@ class TestProcedureCourseVariations {
   @Test
   void thetaUsesOnlyTheNavaid() {
     assertAll(
-        () -> assertEquals(NAVAID, ProcedureCourseVariations.theta(LEG, NAVAID_FIX)),
-        () -> assertThrows(UnresolvedCourseException.class, () -> ProcedureCourseVariations.theta(LEG, NAVAID_WITHOUT_VARIATION)),
+        () -> assertEquals(NAVAID, ProcedureCourseVariations.theta(LEG, NAVAID)),
         () -> assertThrows(UnresolvedCourseException.class, () -> ProcedureCourseVariations.theta(LEG, null))
     );
   }

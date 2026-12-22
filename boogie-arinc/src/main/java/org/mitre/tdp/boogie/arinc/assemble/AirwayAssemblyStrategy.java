@@ -88,7 +88,7 @@ public interface AirwayAssemblyStrategy<A, F, L> {
     }
 
     private static Course toTrue(ArincAirwayLeg leg, ArincCourse course, @Nullable Fix associatedFix) {
-      return course.isTrue() ? TrueCourses.ofDegrees(course.degrees()) : course.toTrue(variation(leg, associatedFix, "associated fix"));
+      return course.toTrue(() -> variation(leg, associatedFix, "associated fix"));
     }
 
     private static MagneticVariation variation(ArincAirwayLeg leg, @Nullable Fix fix, String role) {

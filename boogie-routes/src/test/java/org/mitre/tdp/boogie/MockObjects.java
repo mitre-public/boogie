@@ -250,6 +250,11 @@ public final class MockObjects {
     }
 
     @Override
+    public Optional<LevelsOfService> levelsOfService() {
+      return delegate.levelsOfService();
+    }
+
+    @Override
     public void accept(Visitor visitor) {
       delegate.accept(visitor);
     }

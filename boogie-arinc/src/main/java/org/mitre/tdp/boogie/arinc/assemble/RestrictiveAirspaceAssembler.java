@@ -64,7 +64,7 @@ public interface RestrictiveAirspaceAssembler<AIRSPACE> {
           ))
           .values().stream()
           .map(Standard::sortInPlace)
-          .flatMap(SkipOnFailure.of(LOG, "restrictive airspace", group -> RestrictiveAirspaceKey.from(group.get(0)), this::toAirspace));
+          .flatMap(SkipOnFailure.of(LOG, "restrictive airspace", group -> RestrictiveAirspaceKey.from(group.getFirst()), this::toAirspace));
     }
 
     private static List<ArincRestrictiveAirspaceLeg> sortInPlace(List<ArincRestrictiveAirspaceLeg> legs) {
@@ -76,7 +76,7 @@ public interface RestrictiveAirspaceAssembler<AIRSPACE> {
       List<SEQUENCE> sequences = legs.stream()
           .map(airspaceAssemblyStrategy::convertRestrictiveAirspaceSequence)
           .toList();
-      ArincRestrictiveAirspaceLeg firstLeg = legs.get(0);
+      ArincRestrictiveAirspaceLeg firstLeg = legs.getFirst();
       return airspaceAssemblyStrategy.convertRestrictiveAirspace(firstLeg, sequences);
     }
   }

@@ -4,6 +4,7 @@ import static java.util.Objects.requireNonNull;
 
 import java.io.Serializable;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 import org.mitre.caasd.commons.Course;
 import org.mitre.tdp.boogie.CourseReference;
@@ -77,5 +78,13 @@ public record ArincCourse(double degrees, CourseReference reference) implements 
    */
   public Course toTrue(MagneticVariation variation) {
     return isTrue() ? TrueCourses.ofDegrees(degrees) : TrueCourses.fromMagnetic(degrees, variation);
+  }
+
+  /**
+   * Converts this course to a normalized true course, resolving the variation only when this course is magnetic. Use this when
+   * resolving the variation can fail, so a true course never depends on it.
+   */
+  public Course toTrue(Supplier<MagneticVariation> variation) {
+    return isTrue() ? TrueCourses.ofDegrees(degrees) : TrueCourses.fromMagnetic(degrees, variation.get());
   }
 }

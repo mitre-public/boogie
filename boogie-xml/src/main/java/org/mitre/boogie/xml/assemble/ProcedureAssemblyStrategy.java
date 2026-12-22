@@ -94,6 +94,7 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
           .transitionIdentifier(transition.identifier().orElse(null))
           .transitionType(toTransitionType(transition.transitionType()))
           .legs(legs)
+          .levelsOfService(FinalApproachLevelsOfService.of(transition).orElse(null))
           .build();
     }
 
