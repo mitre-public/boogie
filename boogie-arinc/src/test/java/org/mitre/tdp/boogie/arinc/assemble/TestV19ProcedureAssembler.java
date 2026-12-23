@@ -32,12 +32,14 @@ class TestV19ProcedureAssembler {
 
   private static ProcedureAssembler<Procedure> assembler;
 
+  private static ConvertedArincRecords testV18Records;
+
   @BeforeAll
   static void setup() {
     IsThisAPrimaryRecord isThisAPrimaryRecord = new IsThisAPrimaryRecord();
     ConvertingArincRecordConsumer consumer = ArincRecordConverterFactory.consumerForVersion(ArincVersion.V19);
     recordParser.parseAll(arincTestFile).stream().filter(isThisAPrimaryRecord).forEach(consumer);
-    ConvertedArincRecords testV18Records = consumer.snapshot();
+    testV18Records = consumer.snapshot();
 
     arincTerminalAreaDatabase = ArincDatabaseFactory.newTerminalAreaDatabase(
         testV18Records.arincAirports(),
@@ -61,7 +63,7 @@ class TestV19ProcedureAssembler {
         testV18Records.arincHeliports()
     );
 
-    assembler = ProcedureAssembler.standard(arincTerminalAreaDatabase, arincFixDatabase);
+    assembler = ProcedureAssembler.standard(arincTerminalAreaDatabase, arincFixDatabase, testV18Records.arincMsas(), testV18Records.arincTaas());
   }
 
   @Test

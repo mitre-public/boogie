@@ -2,8 +2,10 @@ package org.mitre.tdp.boogie.arinc.v21.field;
 
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 import org.mitre.tdp.boogie.arinc.FieldSpec;
+import org.mitre.tdp.boogie.arinc.SingleCharacterLookup;
 
 /**
  * The GNSS/FMS Indicator field provides an indication of whether or not the responsible government agency has authorized the overlay of a conventional,
@@ -11,6 +13,9 @@ import org.mitre.tdp.boogie.arinc.FieldSpec;
  * The field is also used to indicate when a PBN RNP procedure has been authorized for GNSS-based vertical navigation.
  */
 public final class GnssFmsIndicator implements FieldSpec<String> {
+
+  private static final SingleCharacterLookup<String> VALUES = SingleCharacterLookup.of(
+      Set.of("0", "1", "2", "3", "4", "A", "B", "C", "D", "P", "G", "L", "U"), Function.identity());
 
   @Override
   public int fieldLength() {
@@ -22,11 +27,8 @@ public final class GnssFmsIndicator implements FieldSpec<String> {
     return "5.222";
   }
 
-  private static final Set<String> VALID = Set.of("0", "1", "2", "3", "4", "A", "B", "C", "D", "P", "G", "L", "U");
-
   @Override
   public Optional<String> parse(String source, int startOffset, int endOffset) {
-    return Optional.of(source.substring(startOffset, endOffset))
-        .filter(VALID::contains);
+    return VALUES.parse(source, startOffset, endOffset);
   }
 }

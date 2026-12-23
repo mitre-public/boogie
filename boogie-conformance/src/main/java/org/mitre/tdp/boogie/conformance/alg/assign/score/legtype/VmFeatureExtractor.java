@@ -3,17 +3,18 @@ package org.mitre.tdp.boogie.conformance.alg.assign.score.legtype;
 import static org.apache.commons.math3.util.FastMath.abs;
 import static org.mitre.tdp.boogie.conformance.alg.assign.score.MissingRequiredFieldException.supplier;
 
+import org.mitre.caasd.commons.Course;
 import java.util.function.Supplier;
 
 import org.mitre.caasd.commons.Spherical;
 import org.mitre.tdp.boogie.ConformablePoint;
 import org.mitre.tdp.boogie.Leg;
-import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.conformance.alg.assign.FlyableLeg;
 import org.mitre.tdp.boogie.viterbi.ViterbiFeatureVector;
 import org.mitre.tdp.boogie.viterbi.ViterbiFeatureVectorExtractor;
 
 public final class VmFeatureExtractor implements Supplier<ViterbiFeatureVectorExtractor<ConformablePoint, FlyableLeg>> {
+
 
   public static final VmFeatureExtractor INSTANCE = new VmFeatureExtractor();
 
@@ -44,10 +45,9 @@ public final class VmFeatureExtractor implements Supplier<ViterbiFeatureVectorEx
 
   double deriveDegreesOffCourseFeature(ConformablePoint conformablePoint, FlyableLeg flyableLeg) {
     double pointCourse = conformablePoint.trueCourse().orElseThrow(supplier("True Course"));
-    double expectedCourse = flyableLeg.current().outboundMagneticCourse().orElseThrow(supplier("Outbound Magnetic Course"));
-
-    MagneticVariation localVariation = MagneticVariationResolver.getInstance().magneticVariation(conformablePoint, flyableLeg);
-    return abs(Spherical.angleDifference(expectedCourse, localVariation.trueToMagnetic(pointCourse)));
+    double expectedCourse = flyableLeg.current().outboundCourse().map(Course::inDegrees)
+        .orElseThrow(supplier("Outbound Course"));
+    return abs(Spherical.angleDifference(expectedCourse, pointCourse));
   }
 
   double deriveDistanceToNextFixFeature(ConformablePoint conformablePoint, FlyableLeg flyableLeg) {

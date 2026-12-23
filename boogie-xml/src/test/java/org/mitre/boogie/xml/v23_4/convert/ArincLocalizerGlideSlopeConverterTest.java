@@ -68,7 +68,7 @@ class ArincLocalizerGlideSlopeConverterTest {
         () -> assertEquals(Optional.of(TrueBearingSource.OFFICIAL), lg.localizerTrueBearingSource()),
         () -> assertEquals(5.0, lg.localizerWidth().orElse(null), 0.001),
 
-        () -> assertEquals(Optional.of(MagneticVariation.ofDegrees(3.5)), lg.stationDeclination()),
+        () -> assertEquals(Optional.of(MagneticVariation.ofDegrees(-3.5)), lg.stationDeclination()),
 
         () -> assertEquals(Optional.of(IlsBackCourse.UNUSABLE), lg.ilsBackCourse()),
         () -> assertEquals(Optional.of(IlsDmeLocation.COLLOCATED_LOCALIZER), lg.ilsDmeLocation()),

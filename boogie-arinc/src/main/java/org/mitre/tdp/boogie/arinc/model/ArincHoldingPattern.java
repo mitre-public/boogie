@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.Objects;
 import java.util.Optional;
 
+
 import org.mitre.tdp.boogie.TurnDirection;
 import org.mitre.tdp.boogie.arinc.v18.field.ArcRadius;
 import org.mitre.tdp.boogie.arinc.v18.field.ContinuationRecordNumber;
@@ -41,10 +42,7 @@ public final class ArincHoldingPattern implements Comparable<ArincHoldingPattern
       .thenComparing(pattern -> pattern.fixIcaoRegion)
       .thenComparing(pattern -> pattern.duplicateIdentifier)
       .thenComparing(pattern -> pattern.fixSectionCode)
-      .thenComparing(
-          pattern -> pattern.fixSubsectionCode,
-          Comparator.nullsLast(Comparator.naturalOrder())
-      );
+      .thenComparing(pattern -> pattern.fixSubsectionCode, Comparator.nullsLast(Comparator.naturalOrder()));
 
   /**
    * See {@link RecordType}.
@@ -98,7 +96,7 @@ public final class ArincHoldingPattern implements Comparable<ArincHoldingPattern
   /**
    * {@link InboundMagneticCourse}
    */
-  private final Double inboundHoldingCourse;
+  private final ArincCourse inboundHoldingCourse;
   /**
    * {@link TurnDirection}
    */
@@ -271,7 +269,7 @@ public final class ArincHoldingPattern implements Comparable<ArincHoldingPattern
     return Optional.ofNullable(continuationRecordNumber);
   }
 
-  public Double inboundHoldingCourse() {
+  public ArincCourse inboundHoldingCourse() {
     return inboundHoldingCourse;
   }
 
@@ -441,7 +439,7 @@ public final class ArincHoldingPattern implements Comparable<ArincHoldingPattern
     private SectionCode fixSectionCode;
     private String fixSubsectionCode;
     private String continuationRecordNumber;
-    private Double inboundHoldingCourse;
+    private ArincCourse inboundHoldingCourse;
     private org.mitre.tdp.boogie.arinc.v18.field.TurnDirection turnDirection;
     private Double legLength;
     private Duration legTime;
@@ -518,7 +516,7 @@ public final class ArincHoldingPattern implements Comparable<ArincHoldingPattern
       return this;
     }
 
-    public Builder inboundHoldingCourse(Double inboundHoldingCourse) {
+    public Builder inboundHoldingCourse(ArincCourse inboundHoldingCourse) {
       this.inboundHoldingCourse = inboundHoldingCourse;
       return this;
     }

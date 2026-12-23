@@ -14,6 +14,7 @@ import org.mitre.caasd.commons.LatLong;
 import org.mitre.tdp.boogie.*;
 import org.mitre.tdp.boogie.conformance.alg.assign.FlyableLeg;
 import org.mitre.tdp.boogie.viterbi.ViterbiFeatureVector;
+import org.mitre.tdp.boogie.util.TrueCourses;
 
 public class TestFmFeatureExtractor {
   static Fix sehag = Fix.builder()
@@ -28,8 +29,8 @@ public class TestFmFeatureExtractor {
   static Leg fmLeg = Leg.builder(PathTerminator.FM, 30)
       .associatedFix(sehag)
       .recommendedNavaid(con)
-      .outboundMagneticCourse(93.0)
-      .theta(156.3)
+      .outboundCourse(TrueCourses.fromMagnetic(93.0, MagneticVariation.ofDegrees(-15.0)))
+      .theta(TrueCourses.fromMagnetic(156.3, MagneticVariation.ofDegrees(-15.0)))
       .rho(57.0)
       .build();
   static FlyableLeg flyableLeg = new FlyableLeg(null, fmLeg, null);

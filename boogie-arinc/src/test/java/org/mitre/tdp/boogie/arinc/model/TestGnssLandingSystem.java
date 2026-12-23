@@ -48,7 +48,7 @@ class TestGnssLandingSystem {
         () -> assertEquals("G16A", gls.glsRefPathIdentifier()),
         () -> assertEquals("1", gls.glsCategory().orElseThrow()),
         () -> assertEquals("RW16R", gls.runwayIdentifier()),
-        () -> assertEquals(155.0, gls.glsApproachBearing().orElseThrow()), //"1550"
+        () -> assertEquals(155.0, gls.glsApproachBearing().orElseThrow().degrees()), //"1550"
         () -> assertEquals(-33.96460, gls.stationLatitude(), .0001),
         () -> assertEquals(151.18479, gls.stationLongitude(), .0001),
         () -> assertEquals("YSSY", gls.glsStationIdent().orElseThrow()),
@@ -80,7 +80,7 @@ class TestGnssLandingSystem {
         () -> assertEquals("G25A", gls.glsRefPathIdentifier()),
         () -> assertEquals("1", gls.glsCategory().orElseThrow()),
         () -> assertEquals("RW25", gls.runwayIdentifier()),
-        () -> assertEquals(242.0, gls.glsApproachBearing().orElseThrow()), //"1550"
+        () -> assertEquals(242.0, gls.glsApproachBearing().orElseThrow().degrees()), //"1550"
         () -> assertEquals(-33.96460, gls.stationLatitude(), .0001),
         () -> assertEquals(151.184791, gls.stationLongitude(), .0001),
         () -> assertEquals("YSSY", gls.glsStationIdent().orElseThrow()),

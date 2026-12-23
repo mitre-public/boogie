@@ -50,7 +50,7 @@ class ArincVhfNavaidConverterTest {
         () -> assertEquals(113.1, nav.frequencyValue().orElse(null), 0.001),
         () -> assertEquals(Optional.of(FreqUnitOfMeasure.MEGA_HERTZ), nav.freqUnitOfMeasure()),
 
-        () -> assertEquals(Optional.of(MagneticVariation.ofDegrees(3.5)), nav.stationDeclination()),
+        () -> assertEquals(Optional.of(MagneticVariation.ofDegrees(-3.5)), nav.stationDeclination()),
 
         () -> assertEquals(Optional.of(FigureOfMerit.HIGH_ALT), nav.figureOfMerit()),
         () -> assertEquals(Optional.of(200L), nav.frequencyProtection()),
@@ -81,7 +81,7 @@ class ArincVhfNavaidConverterTest {
 
     assertAll(
         () -> assertEquals(Optional.of("TACAN"), nav.navaidSubType()),
-        () -> assertEquals(Optional.of(MagneticVariation.ofDegrees(-2.0)), nav.stationDeclination()),
+        () -> assertEquals(Optional.of(MagneticVariation.ofDegrees(2.0)), nav.stationDeclination()),
         () -> assertEquals(Optional.of(true), nav.isPaired()),
         () -> assertEquals(Optional.of(IlsDmeLocation.NOT_COLLOCATED), nav.ilsDmeLocation()),
         () -> assertEquals(Optional.of(0.5), nav.ilsDmeBias())
@@ -98,7 +98,7 @@ class ArincVhfNavaidConverterTest {
 
     assertAll(
         () -> assertEquals(Optional.of("MILITARY_TACAN"), nav.navaidSubType()),
-        () -> assertEquals(Optional.of(MagneticVariation.ofDegrees(4.0)), nav.stationDeclination()),
+        () -> assertEquals(Optional.of(MagneticVariation.ofDegrees(-4.0)), nav.stationDeclination()),
         () -> assertEquals(Optional.of(IlsDmeLocation.COLLOCATED_GLIDE_SLOPE), nav.ilsDmeLocation()),
         () -> assertEquals(Optional.of(0.75), nav.ilsDmeBias())
     );

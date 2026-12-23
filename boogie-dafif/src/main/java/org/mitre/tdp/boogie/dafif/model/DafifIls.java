@@ -1,6 +1,9 @@
 package org.mitre.tdp.boogie.dafif.model;
 
+import org.mitre.caasd.commons.Course;
 import org.mitre.tdp.boogie.dafif.DafifRecord;
+import org.mitre.tdp.boogie.dafif.utils.DafifCourses;
+import org.mitre.tdp.boogie.dafif.utils.DafifMagVars;
 import org.mitre.tdp.boogie.dafif.v81.field.AirportIdentification;
 import org.mitre.tdp.boogie.dafif.v81.field.Collocation;
 import org.mitre.tdp.boogie.dafif.v81.field.ComponentType;
@@ -348,6 +351,13 @@ public final class DafifIls implements DafifModel {
 
   public Optional<String> ilsBearingCourse() {
     return Optional.ofNullable(ilsBearingCourse);
+  }
+
+  /** The ILS bearing in true degrees, converting a magnetic bearing with the slaved variation; empty when that is missing. */
+  public Optional<Course> trueCourse() {
+    return ilsBearingCourse().flatMap(DafifCourses::parse)
+        .flatMap(course -> course.isTrue() ? Optional.of(course.toTrue(org.mitre.tdp.boogie.MagneticVariation.ZERO))
+            : ilsSlaveVariation().map(DafifMagVars::fromDynamic).map(course::toTrue));
   }
 
   public Optional<Double> localizerWidth() {

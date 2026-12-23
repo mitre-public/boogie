@@ -2,8 +2,6 @@ package org.mitre.tdp.boogie.dafif.assemble;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -193,7 +191,7 @@ class AirspaceAssemblerTest {
   }
 
   @Test
-  void customStrategyExceptionsPropagate() {
+  void customStrategyExceptionsSkipTheAirspace() {
     UnsupportedOperationException failure = new UnsupportedOperationException("Client failure");
     SuasAssemblyStrategy<String, String> strategy = new SuasAssemblyStrategy<>() {
       @Override
@@ -207,8 +205,8 @@ class AirspaceAssemblerTest {
       }
     };
 
-    assertSame(failure, assertThrows(UnsupportedOperationException.class,
-        () -> SuasAssembler.usingStrategy(strategy).assemble(List.of(suasParent(null)), List.of()).toList()));
+    assertTrue(SuasAssembler.usingStrategy(strategy).assemble(List.of(suasParent(null)), List.of()).toList().isEmpty(),
+        "A failing airspace is logged and skipped rather than failing the file");
   }
 
   private static List<LatLong> points(Airspace airspace) {

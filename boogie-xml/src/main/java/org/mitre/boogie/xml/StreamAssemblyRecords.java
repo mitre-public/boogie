@@ -30,24 +30,23 @@ import org.mitre.boogie.xml.model.ArincVhfNavaid;
 import org.mitre.boogie.xml.model.ArincWaypoint;
 
 /**
- * An {@link ArincRecords} implementation that assembles <i>all</i> record types on-the-fly during streaming
- * unmarshalling, eliminating buffering entirely. No intermediate model objects are retained after assembly.
+ * An {@link ArincRecords} implementation that assembles records during streaming unmarshalling, deferring only what
+ * references other records until the stream ends.
  *
- * <p>This relies on the XML element ordering where waypoints, NDB navaids, VHF navaids, and airways appear
- * before airports and heliports in the stream. The {@link XmlFixDatabase} is created eagerly via
- * {@link XmlFixDatabase.Builder#build()} and shares its backing maps with the builder &mdash; so additions during
- * streaming are immediately visible to the assemblers that hold a reference to the built database.
+ * <p>The {@link XmlFixDatabase} is created eagerly via {@link XmlFixDatabase.Builder#build()} and shares its backing maps
+ * with the builder, so fixes indexed during streaming are visible to the assemblers that hold the built database. Nothing
+ * is assumed about element order: procedures and airways reference fixes that may appear later in the stream, so they are
+ * assembled in {@link #finish()}, once every fix is indexed.
  *
  * <p>During streaming:
  * <ul>
  *   <li><b>Waypoints, NDB navaids, VHF navaids</b> &mdash; immediately assembled into fixes and indexed in the
  *       {@link XmlFixDatabase.Builder}.</li>
- *   <li><b>Airways</b> &mdash; immediately assembled using the live {@link XmlFixDatabase} (enroute fixes already
- *       indexed).</li>
+ *   <li><b>Airways</b> &mdash; retained, and assembled in {@link #finish()}.</li>
  *   <li><b>Airports</b> &mdash; terminal fixes indexed in the builder, a {@link PortPage} built and registered
- *       in the {@link XmlTerminalAreaDatabase.Builder}, the client airport assembled, and all procedures assembled
- *       inline using the live {@link XmlFixDatabase}.</li>
- *   <li><b>Heliports</b> &mdash; same as airports (minus procedures if none present).</li>
+ *       in the {@link XmlTerminalAreaDatabase.Builder}, and the client airport assembled; an airport with procedures is
+ *       retained, and its procedures assembled in {@link #finish()}.</li>
+ *   <li><b>Heliports</b> &mdash; same as airports, without procedures.</li>
  *   <li><b>Holding patterns</b> &mdash; skipped (not used in assembly).</li>
  * </ul>
  *
@@ -77,6 +76,9 @@ final class StreamAssemblyRecords<FIX, APT, RWY, AWY, PRC, HLPD, HPT> implements
   private final List<AWY> assembledAirways = new ArrayList<>();
   private final List<PRC> assembledProcedures = new ArrayList<>();
   private final List<HPT> assembledHeliports = new ArrayList<>();
+
+  private final List<ArincAirport> airportsWithProcedures = new ArrayList<>();
+  private final List<ArincAirway> pendingAirways = new ArrayList<>();
 
   StreamAssemblyRecords(
       FixAssembler<FIX> fixAssembler,
@@ -134,7 +136,9 @@ final class StreamAssemblyRecords<FIX, APT, RWY, AWY, PRC, HLPD, HPT> implements
     assembledAirports.add(airportAssembler.assembleOne(airport));
     PortPage<FIX, RWY, HLPD> page = FixDatabaseFactory.indexAirportPage(fixDatabaseBuilder, airport, fixAssembler, airportStrategy);
     terminalAreaDatabaseBuilder.withAirportPage(page);
-    procedureAssembler.assemble(List.of(airport)).forEach(assembledProcedures::add);
+    if (airport.portInfo().procedures().filter(procedures -> !procedures.isEmpty()).isPresent()) {
+      airportsWithProcedures.add(airport);
+    }
   }
 
   @Override
@@ -146,7 +150,18 @@ final class StreamAssemblyRecords<FIX, APT, RWY, AWY, PRC, HLPD, HPT> implements
 
   @Override
   public void addAirway(ArincAirway airway) {
-    airwayAssembler.assemble(List.of(airway)).forEach(assembledAirways::add);
+    pendingAirways.add(airway);
+  }
+
+  /**
+   * Assembles the procedures and airways retained during streaming, now that every fix they reference is indexed. Call once,
+   * after the stream ends.
+   */
+  void finish() {
+    airwayAssembler.assemble(pendingAirways).forEach(assembledAirways::add);
+    procedureAssembler.assemble(airportsWithProcedures).forEach(assembledProcedures::add);
+    pendingAirways.clear();
+    airportsWithProcedures.clear();
   }
 
   @Override

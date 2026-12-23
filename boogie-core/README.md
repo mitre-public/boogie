@@ -14,6 +14,36 @@ utility classes for commonly encountered situations when working with navigation
 
 ## Quick Start
 
+### Courses are true north
+
+Every course in the core model is a true-north `org.mitre.caasd.commons.Course`, normalized to `[0, 360)`:
+`Leg.inboundCourse()`, `Leg.outboundCourse()`, `Leg.theta()`, `Runway.course()`, and MSA and TAA sector bearings.
+The core model carries no magnetic courses and no half-resolved states, so a consumer never applies a variation itself.
+
+```java
+Leg leg = Leg.builder(PathTerminator.CF, 10)
+    .outboundCourse(TrueCourses.fromMagnetic(125.0, MagneticVariation.ofDegrees(-12.0)))  // 12 degrees west
+    .build();
+Optional<Double> trueCourse = leg.outboundCourse().map(Course::inDegrees);                // 113.0
+```
+
+Sources publish courses against magnetic or true north. Parsers keep the published value (`ArincCourse` in
+boogie-arinc and boogie-xml, `DafifCourses.Published` in boogie-dafif), and the assemblers convert it once with
+`TrueCourses`: `ofDegrees(trueDegrees)` for a true course, `fromMagnetic(degrees, variation)` for a magnetic one.
+`MagneticVariation` is east-positive. Each source module's README gives the variation it uses for each course.
+Where a variation is modeled rather than published, it is modeled at the data's cycle date, not the time an aircraft flew,
+because avionics convert coded courses with the navigation database's variation.
+
+`Airport.courseReference()` still reports the airport's declared `TRUE` or `MAGNETIC` reference; empty means mixed or
+unspecified. `Msa.trueBearings()` and `Taa.trueBearings()` say whether the source published true bearings.
+
+### Bad source data
+
+When a record can't be assembled, for example a magnetic course with no variation to convert it, the standard assemblers
+log a warning naming the record and the reason, skip that record, and keep going; `SkipOnFailure` does this per procedure,
+airway, airspace, airport and fix. A course that can't be converted raises `UnresolvedCourseException`. Treat these warnings
+as problems to report to the data provider.
+
 ### Navigation interfaces
 
 The core Boogie module defines the common set of interfaces used to describe common navigation data by the application. The general 

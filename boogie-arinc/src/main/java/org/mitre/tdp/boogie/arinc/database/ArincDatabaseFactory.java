@@ -40,7 +40,7 @@ public final class ArincDatabaseFactory {
   /**
    * Simple sort function so the legs of procedures are returned in approximately the transition-declared order.
    */
-  private static final Comparator<ArincProcedureLeg> procedureLegComparator = Comparator.comparing(ArincProcedureLeg::sidStarIdentifier)
+  private static final Comparator<ArincProcedureLeg> procedureLegComparator = Comparator.comparing(ArincProcedureLeg::sidStarApproachIdentifier)
       .thenComparing(leg -> leg.transitionIdentifier().orElse(""))
       .thenComparing(ArincProcedureLeg::sequenceNumber);
   private static final Function<ArincAirport, Pair<String, String>> airportToAirportIndex = arincAirport -> Pair.of(
@@ -80,7 +80,7 @@ public final class ArincDatabaseFactory {
       arincWaypoint.airportIcaoRegion().orElse(null)
   );
   private static final Function<ArincProcedureLeg, Pair<String, String>> procedureLegToAirportIndex = arincProcedureLeg -> Pair.of(
-      arincProcedureLeg.airportIdentifier(),
+      arincProcedureLeg.airportHeliportIdentifier(),
       arincProcedureLeg.airportIcaoRegion()
   );
   private static final Function<ArincNdbNavaid, ArincKey> ndbNavaidToFixIndex = arincNdbNavaid -> new ArincKey(
@@ -419,7 +419,7 @@ public final class ArincDatabaseFactory {
 
     Map<String, List<ArincProcedureLeg>> plm = procedureLegs.isEmpty()
         ? Map.of()
-        : procedureLegs.stream().collect(Collectors.groupingBy(ArincProcedureLeg::sidStarIdentifier));
+        : procedureLegs.stream().collect(Collectors.groupingBy(ArincProcedureLeg::sidStarApproachIdentifier));
 
     // apply some nice-to-have sorting to the entries in the internal structure
     plm.keySet().forEach(key -> plm.computeIfPresent(key, (k, list) -> list.stream().sorted(procedureLegComparator).collect(Collectors.toList())));

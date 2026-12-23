@@ -2,7 +2,6 @@ package org.mitre.tdp.boogie.arinc.assemble;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Supplier;
 
 import org.mitre.caasd.commons.LatLong;
 import org.mitre.tdp.boogie.AiracCycle;
@@ -102,7 +101,8 @@ public interface HeliportAssemblyStrategy<H, R, P> {
         ArincLocalizerGlideSlope primaryLocalizerGlideSlope,
         ArincLocalizerGlideSlope secondaryLocalizerGlideSlope
     ) {
-      return RunwayAssembly.standardRunway(origin, reciprocal, magneticVariation(heliport));
+      return RunwayAssembly.standardRunway(origin, reciprocal, magneticVariation(heliport),
+          heliport.magneticTrueIndicator().orElse(null));
     }
 
     @Override
@@ -121,17 +121,11 @@ public interface HeliportAssemblyStrategy<H, R, P> {
 
     private MagneticVariation magneticVariation(ArincHeliport port) {
 
-      Supplier<Optional<Double>> goodCalculation = () -> port.cycleDate()
-          .map(AiracCycle::startDate)
-          .map(i -> Declinations.declination(port.latitude(), port.longitude(), i));
-
-      Supplier<Optional<Double>> badCalcualtion = () -> Optional.of(Declinations.approx(port.latitude(), port.longitude()));
-
       return port.magneticVariation()
-          .or(goodCalculation)
-          .or(badCalcualtion)
+          .or(() -> port.cycleDate().flatMap(AiracCycle::findStartDate)
+              .map(date -> Declinations.declination(port.latitude(), port.longitude(), date)))
           .map(MagneticVariation::ofDegrees)
-          .orElse(MagneticVariation.ZERO);
+          .orElseGet(() -> MagneticVariation.ofDegrees(Declinations.approx(port.latitude(), port.longitude())));
     }
   }
 }

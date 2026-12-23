@@ -4,17 +4,18 @@ import static org.apache.commons.math3.util.FastMath.abs;
 import static org.mitre.caasd.commons.Spherical.angleDifference;
 import static org.mitre.tdp.boogie.conformance.alg.assign.score.MissingRequiredFieldException.supplier;
 
+import org.mitre.caasd.commons.Course;
 import java.util.function.Supplier;
 
 import org.mitre.caasd.commons.HasPosition;
 import org.mitre.tdp.boogie.ConformablePoint;
 import org.mitre.tdp.boogie.Fix;
-import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.conformance.alg.assign.FlyableLeg;
 import org.mitre.tdp.boogie.viterbi.ViterbiFeatureVector;
 import org.mitre.tdp.boogie.viterbi.ViterbiFeatureVectorExtractor;
 
 public final class CfFeatureExtractor implements Supplier<ViterbiFeatureVectorExtractor<ConformablePoint, FlyableLeg>> {
+
   /**
    * Singleton instance of the extractor for shared use.
    */
@@ -61,15 +62,10 @@ public final class CfFeatureExtractor implements Supplier<ViterbiFeatureVectorEx
   }
 
   double deriveDegreesOffCourse(ConformablePoint conformablePoint, FlyableLeg flyableLeg) {
-    // both of these are bearings - magnetic
-    double courseToFix = flyableLeg.current().outboundMagneticCourse().orElseThrow(supplier("Outbound Magnetic Course"));
+    double courseToFixTrue = flyableLeg.current().outboundCourse().map(Course::inDegrees)
+        .orElseThrow(supplier("Outbound Course"));
+    double pointCourseTrue = conformablePoint.trueCourse().orElseThrow(supplier("Point Course"));
 
-    // convert the true course to the point to a magnetic one for comparison against the boundary/fix radials
-    MagneticVariation localVariation = MagneticVariationResolver.getInstance().magneticVariation(conformablePoint, flyableLeg);
-
-    double trueCourse = conformablePoint.trueCourse().orElseThrow(supplier("Point Course"));
-    double magneticCourse = localVariation.trueToMagnetic(trueCourse);
-
-    return abs(angleDifference(magneticCourse, courseToFix));
+    return abs(angleDifference(pointCourseTrue, courseToFixTrue));
   }
 }

@@ -58,7 +58,7 @@ class TestProcedureAssemblerFixRegions {
         .fileRecordNumber(1)
         .build();
 
-    Leg assembled = converter.apply(source);
+    Leg assembled = converter.convert(source, null, converter.airportVariation(source));
 
     assertAll(
         () -> assertEquals(2.75, assembled.arcRadius().orElseThrow()),

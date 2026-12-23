@@ -6,6 +6,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.mitre.tdp.boogie.arinc.FieldSpec;
+import org.mitre.tdp.boogie.arinc.SingleCharacterLookup;
 
 /**
  * This field provides the aircraft category(s) or types for which the procedure or portion of a procedure (transition) was designed.
@@ -87,6 +88,9 @@ public enum ProcedureDesignAircraftCategoryOrType implements FieldSpec<Procedure
       .map(ProcedureDesignAircraftCategoryOrType::name)
       .collect(Collectors.toSet());
 
+  private static final SingleCharacterLookup<ProcedureDesignAircraftCategoryOrType> VALUES =
+      SingleCharacterLookup.of(VALID, ProcedureDesignAircraftCategoryOrType::valueOf);
+
   @Override
   public int fieldLength() {
     return 1;
@@ -99,8 +103,6 @@ public enum ProcedureDesignAircraftCategoryOrType implements FieldSpec<Procedure
 
   @Override
   public Optional<ProcedureDesignAircraftCategoryOrType> parse(String source, int startOffset, int endOffset) {
-    return Optional.of(source.substring(startOffset, endOffset))
-        .filter(VALID::contains)
-        .map(ProcedureDesignAircraftCategoryOrType::valueOf);
+    return VALUES.parse(source, startOffset, endOffset);
   }
 }

@@ -3,12 +3,12 @@ package org.mitre.tdp.boogie.conformance.alg.assign.score.legtype;
 import static org.apache.commons.math3.util.FastMath.abs;
 import static org.mitre.tdp.boogie.conformance.alg.assign.score.MissingRequiredFieldException.supplier;
 
+import org.mitre.caasd.commons.Course;
 import java.util.function.Supplier;
 
 import org.mitre.tdp.boogie.ConformablePoint;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
-import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.PathTerminator;
 import org.mitre.tdp.boogie.TurnDirection;
 import org.mitre.tdp.boogie.conformance.alg.assign.FlyableLeg;
@@ -19,6 +19,7 @@ import org.mitre.tdp.boogie.viterbi.ViterbiFeatureVectorExtractor;
  * Class for returning an appropriate {@link ViterbiFeatureVector} for a {@link PathTerminator#AF} leg.
  */
 public final class AfFeatureExtractor implements Supplier<ViterbiFeatureVectorExtractor<ConformablePoint, FlyableLeg>> {
+
 
   /**
    * Singleton instance of the extractor for shared use.
@@ -54,18 +55,17 @@ public final class AfFeatureExtractor implements Supplier<ViterbiFeatureVectorEx
   /**
    * Derives a boolean feature based on the angle from the recommended navaid (used as the center point of the AF arc) to the
    * supplied {@link ConformablePoint} and whether or not it falls between the boundary radials (found in the theta and outbound
-   * magnetic course fields of the leg).
+   * course fields of the leg).
    */
   double deriveRadialAngleFeature(ConformablePoint conformablePoint, FlyableLeg flyableLeg) {
-    double fixRadial = flyableLeg.current().theta().orElseThrow(supplier("Theta"));
-    double boundaryRadial = flyableLeg.current().outboundMagneticCourse().orElseThrow(supplier("Outbound Magnetic Course"));
+    Fix navaid = flyableLeg.current().recommendedNavaid().orElseThrow(supplier("Recommended Navaid"));
+    double fixRadialTrue = flyableLeg.current().theta().map(Course::inDegrees).orElseThrow(supplier("Theta"));
+    double boundaryRadialTrue = flyableLeg.current().outboundCourse().map(Course::inDegrees).orElseThrow(supplier("Outbound Course"));
     TurnDirection turnDirection = flyableLeg.current().turnDirection().orElseThrow(supplier("Turn Direction"));
 
-    Fix navaid = flyableLeg.current().recommendedNavaid().orElseThrow(supplier("Recommended Navaid"));
-    MagneticVariation localVariation = MagneticVariationResolver.getInstance().magneticVariation(conformablePoint, flyableLeg);
-    double pointRadial = localVariation.trueToMagnetic(navaid.courseInDegrees(conformablePoint));
+    double pointRadialTrue = navaid.courseInDegrees(conformablePoint);
 
-    return new RadialAngle(boundaryRadial, fixRadial, turnDirection).contains(pointRadial) ? 1. : 0.;
+    return new RadialAngle(boundaryRadialTrue, fixRadialTrue, turnDirection).contains(pointRadialTrue) ? 1. : 0.;
   }
 
   /**

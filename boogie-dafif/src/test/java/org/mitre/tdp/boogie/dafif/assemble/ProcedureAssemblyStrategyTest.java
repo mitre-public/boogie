@@ -2,9 +2,11 @@ package org.mitre.tdp.boogie.dafif.assemble;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -23,24 +25,25 @@ import org.mitre.tdp.boogie.dafif.DafifRecordParser;
 import org.mitre.tdp.boogie.dafif.DafifRecordType;
 import org.mitre.tdp.boogie.dafif.v81.converter.DafifTerminalSegmentConverter;
 import org.mitre.tdp.boogie.dafif.v81.spec.DafifTerminalSegmentSpec;
+import org.mitre.tdp.boogie.util.UnresolvedCourseException;
 
 import com.google.common.collect.Range;
 
 class ProcedureAssemblyStrategyTest {
 
   @Test
-  void trueCourseUsesTheSameVariationAsTheEmittedFix() {
+  void preservesTrueCourseWithDifferentFixAndNavaidVariations() {
     var source = parse(Map.of("terminalMagneticCourse", "341.T", "waypointMagneticVariation", "10.000000",
         "navaid1MagneticVariation", "11.000000"));
     var fix = Fix.builder().fixIdentifier("FIX").latLong(LatLong.of(40.0, -70.0))
         .magneticVariation(MagneticVariation.ofDegrees(12.0)).build();
     var nav = Fix.builder().fixIdentifier("NAV").latLong(LatLong.of(40.0, -70.0))
         .magneticVariation(MagneticVariation.ofDegrees(13.0)).build();
-    var withFix = ProcedureAssemblyStrategy.standard().convertLeg(source, fix, null, null);
-    var withNav = ProcedureAssemblyStrategy.standard().convertLeg(source, fix, nav, null);
+    var withFix = ProcedureAssemblyStrategy.standard().convertLeg(source, fix, null, null, List.of(), null, null);
+    var withNav = ProcedureAssemblyStrategy.standard().convertLeg(source, fix, nav, null, List.of(), null, null);
     assertAll(
-        () -> assertEquals(341.0, fix.magneticVariation().orElseThrow().magneticToTrue(withFix.outboundMagneticCourse().orElseThrow()), 1e-9),
-        () -> assertEquals(341.0, nav.magneticVariation().orElseThrow().magneticToTrue(withNav.outboundMagneticCourse().orElseThrow()), 1e-9)
+        () -> assertEquals(341.0, withFix.outboundCourse().orElseThrow().inDegrees(), 1e-9),
+        () -> assertEquals(341.0, withNav.outboundCourse().orElseThrow().inDegrees(), 1e-9)
     );
   }
 
@@ -57,16 +60,54 @@ class ProcedureAssemblyStrategyTest {
   }
 
   @Test
-  void convertsTrueCoursesUsingSourceVariationWithoutRelabelingAnUnreferencedCourse() {
+  void convertsPublishedCoursesToTrue() {
     var trueCourse = assemble(Map.of("terminalMagneticCourse", "341.T", "waypointMagneticVariation", "10.000000"));
-    var magneticCourse = assemble(Map.of("terminalMagneticCourse", "341.0", "waypointMagneticVariation", "10.000000"));
     var unknownVariation = assemble(Map.of("terminalMagneticCourse", "341.T"));
     var navaidCourse = assemble(Map.of("terminalMagneticCourse", "341.T", "navaid1MagneticVariation", "-10.000000"));
     assertAll(
-        () -> assertEquals(331.0, trueCourse.outboundMagneticCourse().orElseThrow(), 1e-9),
-        () -> assertEquals(341.0, magneticCourse.outboundMagneticCourse().orElseThrow(), 1e-9),
-        () -> assertTrue(unknownVariation.outboundMagneticCourse().isEmpty()),
-        () -> assertEquals(351.0, navaidCourse.outboundMagneticCourse().orElseThrow(), 1e-9)
+        () -> assertEquals(341.0, trueCourse.outboundCourse().orElseThrow().inDegrees(), 1e-9),
+        () -> assertEquals(341.0, unknownVariation.outboundCourse().orElseThrow().inDegrees(), 1e-9),
+        () -> assertEquals(341.0, navaidCourse.outboundCourse().orElseThrow().inDegrees(), 1e-9),
+        () -> assertThrows(UnresolvedCourseException.class, () -> assemble(Map.of("terminalMagneticCourse", "341.0")),
+            "A magnetic course with no design, navaid, airport, or waypoint variation")
+    );
+  }
+
+  @Test
+  void magneticCourseVariationPrefersDesignThenNavaidThenAirportThenWaypoint() {
+    var segment = parse(Map.of("terminalMagneticCourse", "341.0", "navaid1MagneticVariation", "-11.000000",
+        "waypointMagneticVariation", "-12.000000"));
+    var waypointOnly = parse(Map.of("terminalMagneticCourse", "341.0", "waypointMagneticVariation", "-12.000000"));
+    var design = MagneticVariation.ofDegrees(-9.0);
+    var airport = MagneticVariation.ofDegrees(-10.0);
+    var strategy = ProcedureAssemblyStrategy.standard();
+    assertAll(
+        () -> assertEquals(332.0, strategy.convertLeg(segment, null, null, null, List.of(), design, airport).outboundCourse().orElseThrow().inDegrees(), 1e-9),
+        () -> assertEquals(330.0, strategy.convertLeg(segment, null, null, null, List.of(), null, airport).outboundCourse().orElseThrow().inDegrees(), 1e-9),
+        () -> assertEquals(331.0, strategy.convertLeg(waypointOnly, null, null, null, List.of(), null, airport).outboundCourse().orElseThrow().inDegrees(), 1e-9),
+        () -> assertEquals(329.0, strategy.convertLeg(waypointOnly, null, null, null, List.of(), null, null).outboundCourse().orElseThrow().inDegrees(), 1e-9)
+    );
+  }
+
+  @Test
+  void rfNav1BearingIsTheInboundTangentialTrack() {
+    // AKINI 1N (RNP) leg 40 at EDDM, DAFIF 2601: no NAV1, bearing 345.5 inbound turning right to 50.6.
+    var leg = assemble(Map.of("trackDescriptionCode", "RF", "fix1Bearing", "345.5", "terminalMagneticCourse", "50.6",
+        "waypointMagneticVariation", "4.198920"));
+    assertAll(
+        () -> assertEquals(345.5 + 4.19892, leg.inboundCourse().orElseThrow().inDegrees(), 1e-9),
+        () -> assertEquals(50.6 + 4.19892, leg.outboundCourse().orElseThrow().inDegrees(), 1e-9),
+        () -> assertTrue(leg.theta().isEmpty())
+    );
+  }
+
+  @Test
+  void nav1BearingUsesTheNavaidSlaveVariation() {
+    var leg = assemble(Map.of("fix1Bearing", "90.0", "navaid1MagneticVariation", "-11.000000", "waypointMagneticVariation", "-12.000000"));
+    assertAll(
+        () -> assertEquals(79.0, leg.theta().orElseThrow().inDegrees(), 1e-9),
+        () -> assertThrows(UnresolvedCourseException.class, () -> assemble(Map.of("fix1Bearing", "90.0")),
+            "A NAV1 bearing without NAV1_MVAR")
     );
   }
 
@@ -133,7 +174,8 @@ class ProcedureAssemblyStrategyTest {
   }
 
   private static Leg assemble(Map<String, String> restrictions) {
-    return ProcedureAssemblyStrategy.standard().convertLeg(parse(restrictions), null, null, null);
+    DafifTerminalSegment segment = parse(restrictions);
+    return ProcedureAssemblyStrategy.standard().convertLeg(segment, null, null, null, ProcedureSpeedLimits.published(segment), null, null);
   }
 
   private static DafifTerminalSegment parse(Map<String, String> restrictions) {

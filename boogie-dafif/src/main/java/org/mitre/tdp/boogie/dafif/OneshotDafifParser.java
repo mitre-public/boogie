@@ -3,6 +3,7 @@ package org.mitre.tdp.boogie.dafif;
 import static java.util.Objects.requireNonNull;
 import static org.mitre.tdp.boogie.dafif.model.DafifRecordConverterFactory.consumerForVersion;
 
+import org.mitre.tdp.boogie.util.SkipOnFailure;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -170,13 +171,16 @@ public final class OneshotDafifParser<APT, RWY, FIX, LEG, TRS, AWY, PRC, AIR, AS
 
   private Collection<APT> assembleAirports(DafifTerminalAreaDatabase tad, Collection<DafifAirport> airports) {
     AirportAssembler<APT> assembler = AirportAssembler.usingStrategy(tad, airportStrategy);
-    return airports.stream().map(assembler::assemble).toList();
+    return airports.stream()
+        .flatMap(SkipOnFailure.of(LOG, "airport", DafifAirport::airportIdentification, assembler::assemble))
+        .toList();
   }
 
   private Collection<FIX> assembleFixes(DafifTerminalAreaDatabase tad, DafifFixDatabase fdb, Collection<DafifWaypoint> waypoints, Collection<DafifNavaid> navaids) {
     FixAssembler<FIX> assembler = FixAssembler.withStrategy(tad, fdb, fixStrategy);
     return Stream.concat(waypoints.stream(), navaids.stream())
-        .flatMap(model -> assembler.assemble(model).stream())
+        .flatMap(SkipOnFailure.of(LOG, "fix", Object::toString, assembler::assemble))
+        .flatMap(Collection::stream)
         .toList();
   }
 

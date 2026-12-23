@@ -68,8 +68,8 @@ class AirwayAssemblyStrategyTest {
         () -> assertEquals(10, result.sequenceNumber()),
         () -> assertEquals("JMACK", result.associatedFix().orElseThrow().fixIdentifier()),
         () -> assertEquals("DTW", result.recommendedNavaid().orElseThrow().fixIdentifier()),
-        () -> assertEquals(90.5, result.outboundMagneticCourse().orElseThrow(), 0.01),
-        () -> assertEquals(45.0, result.theta().orElseThrow(), 0.01),
+        () -> assertEquals(85.5, result.outboundCourse().orElseThrow().inDegrees(), 0.01, "Magnetic 090.5 with the fix's 5 degrees west"),
+        () -> assertEquals(40.0, result.theta().orElseThrow().inDegrees(), 0.01, "Magnetic 045 with the navaid's 5 degrees west"),
         () -> assertEquals(10.0, result.rho().orElseThrow(), 0.01),
         () -> assertEquals(2.0, result.rnp().orElseThrow(), 0.01),
         () -> assertEquals(25.0, result.routeDistance().orElseThrow(), 0.01)
@@ -91,15 +91,34 @@ class AirwayAssemblyStrategyTest {
     );
   }
   @Test
-  void convertsTrueCourseAndPreservesMagneticCourse() {
+  void preservesPublishedCourseWithAFixPresent() {
     Fix fix = Fix.builder().fixIdentifier("FIX").latLong(LatLong.of(42.0, -83.0))
         .magneticVariation(MagneticVariation.ofDegrees(-5)).build();
     for (boolean isTrue : new boolean[] {true, false}) {
       ArincAirwayLeg source = ArincAirwayLeg.builder().sequenceNumber(10)
-          .outboundCourseValue(90.0).outboundCourseIsTrue(isTrue).build();
-      assertEquals(isTrue ? 95.0 : 90.0,
-          STRATEGY.convertLeg(source, fix, null).outboundMagneticCourse().orElseThrow());
+          .outboundCourseValue(90.0).outboundCourseIsTrue(isTrue)
+          .inboundCourseValue(85.0).inboundCourseIsTrue(true).build();
+      double expected = isTrue ? 90.0 : 85.0;
+      Leg assembled = STRATEGY.convertLeg(source, fix, null);
+      assertAll(
+          () -> assertEquals(expected, assembled.outboundCourse().orElseThrow().inDegrees(), 1e-9),
+          () -> assertEquals(85.0, assembled.inboundCourse().orElseThrow().inDegrees(), 1e-9, "Published true inbound course")
+      );
     }
   }
 
+  @Test
+  void convertLeg_preservesTrueCourseReference() {
+    ArincAirwayLeg leg = ArincAirwayLeg.builder()
+        .sequenceNumber(20)
+        .outboundCourseValue(125.)
+        .outboundCourseIsTrue(true)
+        .build();
+
+    Leg result = STRATEGY.convertLeg(leg, null, null);
+
+    assertAll(
+        () -> assertEquals(125., result.outboundCourse().orElseThrow().inDegrees(), 1e-9)
+    );
+  }
 }

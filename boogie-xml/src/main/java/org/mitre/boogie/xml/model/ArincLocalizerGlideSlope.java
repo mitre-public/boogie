@@ -18,7 +18,9 @@ import org.mitre.boogie.xml.model.fields.RunwaySuffix;
 import org.mitre.boogie.xml.model.fields.TrueBearingSource;
 import org.mitre.boogie.xml.model.fields.VhfNavaidCoverage;
 import org.mitre.caasd.commons.LatLong;
+import org.mitre.caasd.commons.Course;
 import org.mitre.tdp.boogie.MagneticVariation;
+import org.mitre.tdp.boogie.util.TrueCourses;
 
 public final class ArincLocalizerGlideSlope implements ArincFixRecord {
   private final ArincBaseInfo baseInfo;
@@ -170,6 +172,19 @@ public final class ArincLocalizerGlideSlope implements ArincFixRecord {
 
   public Optional<Boolean> approachCourseBearingIsTrueBearing() {
     return Optional.ofNullable(approachCourseBearingIsTrueBearing);
+  }
+
+  /**
+   * The approach course in true degrees: the published true bearing, else a true approach course bearing, else the magnetic
+   * approach course bearing converted with the station declination (empty when that is missing).
+   */
+  public Optional<Course> trueCourse() {
+    boolean isTrue = Boolean.TRUE.equals(approachCourseBearingIsTrueBearing);
+    return localizerTrueBearing()
+        .or(() -> approachCourseBearingValue().filter(value -> isTrue))
+        .map(TrueCourses::ofDegrees)
+        .or(() -> approachCourseBearingValue().filter(value -> !isTrue)
+            .flatMap(magnetic -> stationDeclination().map(variation -> TrueCourses.fromMagnetic(magnetic, variation))));
   }
 
   public Optional<PrecisionApproachCategory> category() {

@@ -1470,3 +1470,9 @@ SUSAP KBOSK6V  GNDF060GND01219000121900KUYBOSTON                   N            
 SUSAP KBOSK6V  GNDF070GTE01311000131100KUYMASSPORT                 N                        N42214660W071002300   A        990932210
 SUSAP KBOSK6V  GNDF080RMP01318500131850FUNDELTA                    N                        N42214660W071002300   A        990942210
 SUSAP KBOSK6V  GNDF090RMP01340500134050FUYBOSTON                   N                        N42214660W071002300   A        990952210
+SUSAD        BOS   K6111270VDH  N42212682W070592237BOS N42212682W070592237W0160000182  458NARBOSTON                      NC908252210
+SUSAD        BOS   K62PKZBWKZBW                                                                                            153602210
+SUSAD        BOS   K63S    SY                                             W014100018                                       596782402
+SUSAD        CON   K6111290VDLW N43131123W071343163CON N43131123W071343163W0150007151  212NARCONCORD                     NA322052210
+SUSAD        CON   K62PKZBWKZBW                                                                                            692472210
+SUSAD        CON   K63S    SN                                             W014000715                                       653892413

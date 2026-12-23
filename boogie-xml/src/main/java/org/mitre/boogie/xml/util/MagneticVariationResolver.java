@@ -1,6 +1,7 @@
 package org.mitre.boogie.xml.util;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.function.BiFunction;
 
 import org.mitre.caasd.commons.LatLong;
@@ -24,11 +25,17 @@ public final class MagneticVariationResolver implements BiFunction<ArincPointInf
   @Override
   public MagneticVariation apply(ArincPointInfo point, String cycleDate) {
     return point.magneticVariation()
-        .orElseGet(() -> compute(point.latLong(), cycleDate));
+        .orElseGet(() -> compute(point.latLong(), AiracCycle.startDate(cycleDate)));
   }
 
-  private static MagneticVariation compute(LatLong latLong, String cycleDate) {
-    Instant cycleStart = AiracCycle.startDate(cycleDate);
-    return MagneticVariation.from(latLong.latitude(), latLong.longitude(), cycleStart);
+  /** Resolves a published or modeled variation when the necessary input is available. */
+  public Optional<MagneticVariation> findVariation(ArincPointInfo point, String cycleDate) {
+    return point.magneticVariation()
+        .or(() -> AiracCycle.findStartDate(cycleDate)
+            .map(date -> compute(point.latLong(), date)));
+  }
+
+  private static MagneticVariation compute(LatLong latLong, Instant date) {
+    return MagneticVariation.from(latLong.latitude(), latLong.longitude(), date);
   }
 }

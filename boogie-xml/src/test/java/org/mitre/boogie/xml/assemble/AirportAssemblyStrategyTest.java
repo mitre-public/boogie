@@ -5,8 +5,13 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mitre.tdp.boogie.CourseReference;
+import java.util.Optional;
 import org.mitre.caasd.commons.LatLong;
 import org.mitre.tdp.boogie.Airport;
+import org.mitre.caasd.commons.Course;
 import org.mitre.tdp.boogie.Helipad;
 import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.Runway;
@@ -19,6 +24,19 @@ import org.mitre.boogie.xml.model.fields.ArincRecordInfo;
 import org.mitre.boogie.xml.model.fields.ArincRecordType;
 
 class AirportAssemblyStrategyTest {
+
+  @ParameterizedTest
+  @CsvSource({"TRUE,,95.0,TRUE", "MAGNETIC,,90.0,MAGNETIC", "BOTH,,90.0,", ",,90.0,", "TRUE,false,90.0,TRUE", "MAGNETIC,true,95.0,MAGNETIC"})
+  void inheritsAirportReferenceUnlessRunwayHasItsOwn(String indicator, Boolean isTrue, double expected, CourseReference airportReference) {
+    ArincAirport source = testAirport("CYYH", AIRPORT_POSITION);
+    ArincAirport airport = source.toBuilder().portInfo(source.portInfo().toBuilder().magneticTrueIndicator(indicator).build()).build();
+    ArincRunway runway = testRunway("RW15", RWY09L_POSITION, 95.0, isTrue, null, 10000L);
+    Runway assembled = STRATEGY.convertRunway(airport, runway, null, null, null);
+    assertAll(
+        () -> assertEquals(expected, assembled.course().orElseThrow().inDegrees(), 0.0001),
+        () -> assertEquals(Optional.ofNullable(airportReference), STRATEGY.convertAirport(airport, List.of(assembled), List.of()).courseReference())
+    );
+  }
 
   private static final AirportAssemblyStrategy<Airport, Runway, Helipad> STRATEGY = AirportAssemblyStrategy.standard();
 
@@ -47,9 +65,9 @@ class AirportAssemblyStrategyTest {
   }
 
   @Test
-  void convertRunway_withTrueBearing() {
+  void convertRunway_preservesBothPublishedBearings() {
     ArincAirport airport = testAirport("KDTW", AIRPORT_POSITION);
-    ArincRunway origin = testRunway("RW09L", RWY09L_POSITION, 90.0, true, 90.0, 10000L);
+    ArincRunway origin = testRunway("RW09L", RWY09L_POSITION, 95.0, false, 91.0, 10000L);
     ArincRunway reciprocal = testRunway("RW27R", RWY27R_POSITION, 270.0, true, 270.0, 10000L);
 
     Runway result = STRATEGY.convertRunway(airport, origin, reciprocal, null, null);
@@ -57,10 +75,19 @@ class AirportAssemblyStrategyTest {
     assertAll(
         () -> assertEquals("RW09L", result.runwayIdentifier()),
         () -> assertEquals(RWY09L_POSITION, result.origin()),
-        () -> assertTrue(result.course().isPresent()),
-        () -> assertEquals(90.0, result.course().get().inDegrees(), 0.01),
+        () -> assertEquals(Course.ofDegrees(91.0), result.course().orElseThrow(), "The published true bearing wins"),
         () -> assertTrue(result.length().isPresent())
     );
+  }
+
+  @Test
+  void convertRunway_withBearingMarkedTrue() {
+    ArincAirport airport = testAirport("KDTW", AIRPORT_POSITION);
+    ArincRunway origin = testRunway("RW09L", RWY09L_POSITION, 95.0, true, null, 10000L);
+
+    Runway result = STRATEGY.convertRunway(airport, origin, null, null, null);
+
+    assertEquals(95.0, result.course().orElseThrow().inDegrees(), 0.01);
   }
 
   @Test
@@ -72,7 +99,7 @@ class AirportAssemblyStrategyTest {
 
     assertAll(
         () -> assertEquals("RW09L", result.runwayIdentifier()),
-        () -> assertTrue(result.course().isPresent(), "Should convert magnetic bearing to true")
+        () -> assertEquals(90.0, result.course().orElseThrow().inDegrees(), 0.01, "Magnetic 095 with the airport's 5 degrees west")
     );
   }
 
@@ -83,10 +110,11 @@ class AirportAssemblyStrategyTest {
     ArincRunway reciprocal = testRunway("RW27R", RWY27R_POSITION, null, null, null, 10000L);
 
     Runway result = STRATEGY.convertRunway(airport, origin, reciprocal, null, null);
+    double expected = RWY09L_POSITION.courseTo(RWY27R_POSITION).inDegrees();
 
     assertAll(
         () -> assertEquals("RW09L", result.runwayIdentifier()),
-        () -> assertTrue(result.course().isPresent(), "Should compute course from origin to reciprocal")
+        () -> assertEquals(expected, result.course().orElseThrow().inDegrees(), 0.01)
     );
   }
 

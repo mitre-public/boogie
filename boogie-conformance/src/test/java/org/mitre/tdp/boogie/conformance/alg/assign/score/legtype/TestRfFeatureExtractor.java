@@ -20,6 +20,7 @@ import org.mitre.tdp.boogie.TurnDirection;
 import org.mitre.tdp.boogie.conformance.alg.assign.FlyableLeg;
 import org.mitre.tdp.boogie.conformance.alg.assign.Route;
 import org.mitre.tdp.boogie.viterbi.ViterbiFeatureVector;
+import org.mitre.tdp.boogie.util.TrueCourses;
 
 /**
  * Models RF features against a pre-configured left turn RF leg from ~96 -> ~55 radials (upper right quadrant).
@@ -69,7 +70,7 @@ class TestRfFeatureExtractor {
   @Test
   void testRfScorerLeftWith0Crossing() {
     Leg rf = RF();
-    when(rf.outboundMagneticCourse()).thenReturn(Optional.of(265.0));
+    when(rf.outboundCourse()).thenReturn(Optional.of(TrueCourses.fromMagnetic(265.0, MagneticVariation.ofDegrees(-10.8))));
 
     FlyableLeg consecutiveLegs = new FlyableLeg(TF(), rf, null, dummyRoute());
 
@@ -235,9 +236,9 @@ class TestRfFeatureExtractor {
     when(leg.pathTerminator()).thenReturn(PathTerminator.RF);
     when(leg.centerFix()).thenReturn((Optional) Optional.of(centerFix));
     when(leg.rnp()).thenReturn(Optional.of(0.5));
-    when(leg.theta()).thenReturn(Optional.of(6.5));
+    when(leg.theta()).thenReturn(Optional.of(TrueCourses.fromMagnetic(6.5, MagneticVariation.ofDegrees(-10.8))));
     when(leg.routeDistance()).thenReturn(Optional.of(2.2));
-    when(leg.outboundMagneticCourse()).thenReturn(Optional.of(326.6));
+    when(leg.outboundCourse()).thenReturn(Optional.of(TrueCourses.fromMagnetic(326.6, MagneticVariation.ofDegrees(-10.8))));
     when(leg.turnDirection()).thenReturn(Optional.of(TurnDirection.left()));
 
     return leg;

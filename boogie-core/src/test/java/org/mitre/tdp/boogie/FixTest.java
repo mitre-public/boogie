@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import org.junit.jupiter.api.Test;
-import org.mitre.caasd.commons.Course;
 import org.mitre.caasd.commons.Distance;
 import org.mitre.caasd.commons.LatLong;
 
@@ -38,6 +37,11 @@ class FixTest {
   }
 
   @Test
+  void testFixRadialDistance_RadialUsesOriginVariation() {
+    assertEquals(10., frd().radial().inDegrees(), 1e-9, "Magnetic 000 with 10 degrees east variation is true 010.");
+  }
+
+  @Test
   void testFixRadialDistance_LatLong() {
 
     LatLong projected = frd().latLong();
@@ -57,8 +61,9 @@ class FixTest {
         .build();
 
     return Fix.fixRadialDistance(
+        "SHERL000011",
         fix,
-        Course.ofDegrees(0.),
+        0.,
         Distance.ofNauticalMiles(11.)
     );
   }

@@ -60,7 +60,7 @@ public class TestV22ProcedureAssembler {
         records.arincHeliports()
     );
 
-    assembler = ProcedureAssembler.standard(arincTerminalAreaDatabase, arincFixDatabase);
+    assembler = ProcedureAssembler.standard(arincTerminalAreaDatabase, arincFixDatabase, records.arincMsas(), records.arincTaas());
   }
 
   @Test

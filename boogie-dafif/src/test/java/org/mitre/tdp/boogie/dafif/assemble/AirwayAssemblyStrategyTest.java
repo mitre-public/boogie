@@ -23,27 +23,28 @@ class AirwayAssemblyStrategyTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"329.T,15,314", "329.T,-15,344", "5.T,15,350", "350.T,-15,5", "329.0,15,329"})
-  void convertsTrueCoursesAndPreservesMagneticCourses(String course, double variation, double expected) {
+  @CsvSource({"329.T,329", "5.T,5", "350.T,350", "329.0,344"})
+  void convertsPublishedCoursesWithTheFromFixVariation(String course, double expected) {
     var fix = Fix.builder().fixIdentifier("START").latLong(LatLong.of(40.0, -70.0))
-        .magneticVariation(MagneticVariation.ofDegrees(variation)).build();
+        .magneticVariation(MagneticVariation.ofDegrees(15.0)).build();
     var destination = Fix.builder().fixIdentifier("END").latLong(LatLong.of(41.0, -71.0))
         .magneticVariation(MagneticVariation.ofDegrees(25.0)).build();
-    var leg = AirwayAssemblyStrategy.standard().convertLeg(segment().atsRouteOutboundMagneticCourse(course).build(), fix, destination);
+    var leg = AirwayAssemblyStrategy.standard().convertLeg(segment().atsRouteOutboundMagneticCourse(course).atsRouteInboundMagneticCourse("90.0").build(), fix, destination);
     assertAll(
-        () -> assertEquals(expected, leg.outboundMagneticCourse().orElseThrow(), 1e-12),
+        () -> assertEquals(expected, leg.outboundCourse().orElseThrow().inDegrees(), 1e-9),
+        () -> assertEquals(115.0, leg.inboundCourse().orElseThrow().inDegrees(), 1e-9),
         () -> assertEquals(destination, leg.associatedFix().orElseThrow())
     );
   }
 
   @Test
-  void leavesUnknownReferenceCoursesAbsentWithoutLosingSourceValues() {
+  void preservesTrueCoursesWithoutFixesAndLeavesGridCoursesInTheSource() {
     var trueSegment = segment().atsRouteOutboundMagneticCourse("329.T").build();
     var gridSegment = segment().atsRouteOutboundMagneticCourse("329.G").build();
     var strategy = AirwayAssemblyStrategy.standard();
     assertAll(
-        () -> assertTrue(strategy.convertLeg(trueSegment, null).outboundMagneticCourse().isEmpty()),
-        () -> assertTrue(strategy.convertLeg(gridSegment, null).outboundMagneticCourse().isEmpty()),
+        () -> assertEquals(329.0, strategy.convertLeg(trueSegment, null).outboundCourse().orElseThrow().inDegrees()),
+        () -> assertTrue(strategy.convertLeg(gridSegment, null).outboundCourse().isEmpty()),
         () -> assertEquals("329.T", trueSegment.atsRouteOutboundMagneticCourse().orElseThrow()),
         () -> assertEquals("329.G", gridSegment.atsRouteOutboundMagneticCourse().orElseThrow()),
         () -> assertTrue(strategy.convertLeg(segment().build(), null).rnp().isEmpty())

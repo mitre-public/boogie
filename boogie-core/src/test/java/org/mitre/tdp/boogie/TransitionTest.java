@@ -3,6 +3,7 @@ package org.mitre.tdp.boogie;
 import java.time.Duration;
 
 import org.junit.jupiter.api.Test;
+import org.mitre.caasd.commons.Course;
 import org.mitre.caasd.commons.LatLong;
 
 import nl.jqno.equalsverifier.EqualsVerifier;
@@ -48,9 +49,9 @@ class TransitionTest {
             .holdTime(Duration.ofSeconds(10))
             .isFlyOverFix(true)
             .isPublishedHoldingFix(true)
-            .outboundMagneticCourse(10.)
+            .outboundCourse(Course.ofDegrees(10.))
             .routeDistance(10.)
-            .theta(10.)
+            .theta(Course.ofDegrees(10.))
             .routeDistance(10.)
             .build())
         .build();

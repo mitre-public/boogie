@@ -1,5 +1,6 @@
 package org.mitre.tdp.boogie.dafif.assemble;
 
+import org.mitre.tdp.boogie.util.SkipOnFailure;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -11,6 +12,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.annotation.Nullable;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.mitre.caasd.commons.util.Partitioners;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
@@ -43,6 +46,9 @@ public interface ProcedureAssembler<P> {
   Stream<P> assemble(Collection<DafifTerminalParent> parents);
 
   class Standard<P, T, L, F> implements ProcedureAssembler<P> {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ProcedureAssembler.class);
+
     private final DafifTerminalAreaDatabase tad;
     private final ProcedureAssemblyStrategy<P, T, L, F> procedureAssemblyStrategy;
     private final ConvertingLegDereferencer<F> dereferencer;
@@ -69,7 +75,8 @@ public interface ProcedureAssembler<P> {
 
       return parentByProcedureIdent.keySet().stream()
           .filter(segmentsByProcedureIdent::containsKey)
-          .map(k -> oneProcedure(parentByProcedureIdent.get(k), segmentsByProcedureIdent.get(k)));
+          .flatMap(SkipOnFailure.of(LOG, "procedure", k -> k + " at " + parentByProcedureIdent.get(k).airportIdentification(),
+              k -> oneProcedure(parentByProcedureIdent.get(k), segmentsByProcedureIdent.get(k))));
     }
 
     private P oneProcedure(DafifTerminalParent parent, List<DafifTerminalSegment> proceduresSegments) {
@@ -81,15 +88,15 @@ public interface ProcedureAssembler<P> {
       Map<TransitionKey, List<DafifTerminalSegment>> segmentsByTransition = proceduresSegments.stream()
           .collect(Collectors.groupingBy(segment -> new TransitionKey(segment.terminalApproachType(), segment.transitionIdentifier().orElse(null))));
       Map<DafifTerminalSegment, List<ProcedureSpeedLimits.Limit>> speeds = ProcedureSpeedLimits.resolve(proceduresSegments);
-      MagneticVariation variation = parent.procedureDesignMagvar().map(DafifMagVars::fromRecord)
-          .or(() -> tad.airport(parent.airportIdentification()).flatMap(airport -> airport.magVarOfRecord()
+      Variations variations = new Variations(
+          parent.procedureDesignMagvar().map(DafifMagVars::fromRecord).orElse(null),
+          tad.airport(parent.airportIdentification()).flatMap(airport -> airport.magVarOfRecord()
               .map(DafifMagVars::fromRecord)
-              .or(() -> Optional.ofNullable(airport.magneticVariation()).map(DafifMagVars::fromDynamic))))
-          .orElse(null);
+              .or(() -> Optional.ofNullable(airport.magneticVariation()).map(DafifMagVars::fromDynamic))).orElse(null));
       List<T> transitions = segmentsByTransition.values().stream()
           .map(segments -> segments.stream().sorted(Comparator.comparing(DafifTerminalSegment::terminalSequenceNumber)).toList())
           .flatMap(segments -> representative.terminalProcedureType() == 3 ? repartition(segments).stream() : Stream.of(segments))
-          .map(segments -> oneTransition(segments, speeds, variation))
+          .map(segments -> oneTransition(segments, speeds, variations))
           .toList();
 
       return procedureAssemblyStrategy.convertProcedure(parent, representative, transitions);
@@ -105,15 +112,15 @@ public interface ProcedureAssembler<P> {
     }
 
     private T oneTransition(List<DafifTerminalSegment> segs, Map<DafifTerminalSegment, List<ProcedureSpeedLimits.Limit>> speeds,
-        @Nullable MagneticVariation variation) {
+        Variations variations) {
       List<L> legs = segs.stream()
-          .map(segment -> oneLeg(segment, speeds.get(segment), variation))
+          .map(segment -> oneLeg(segment, speeds.get(segment), variations))
           .toList();
 
       return procedureAssemblyStrategy.convertTransition(segs.get(0), legs);
     }
 
-    private L oneLeg(DafifTerminalSegment seg, List<ProcedureSpeedLimits.Limit> speeds, @Nullable MagneticVariation variation) {
+    private L oneLeg(DafifTerminalSegment seg, List<ProcedureSpeedLimits.Limit> speeds, Variations variations) {
       F associatedFix = seg.terminalWaypointDescriptionCode1()
           .map(w -> dereferencer.fix(w, seg.airportIdentification(), seg.termSegWaypointIdentifier().orElse(""), seg.waypointCountryCode().orElse(""), seg.terminalProcedureType()))
           .orElse(null);
@@ -123,7 +130,11 @@ public interface ProcedureAssembler<P> {
       F arcCenter = seg.arcWaypointIdentifier()
           .map(w -> dereferencer.arcCenter(w, seg.arcWaypointCountryCode().orElse("")))
           .orElse(null);
-      return procedureAssemblyStrategy.convertLeg(seg, associatedFix, nav1, arcCenter, speeds, variation);
+      return procedureAssemblyStrategy.convertLeg(seg, associatedFix, nav1, arcCenter, speeds, variations.procedureDesign(), variations.airport());
+    }
+
+    /** The procedure design variation and the airport's, either absent when the source does not publish it. */
+    private record Variations(@Nullable MagneticVariation procedureDesign, @Nullable MagneticVariation airport) {
     }
 
     private String procedureIdentifier(DafifTerminalParent parent) {

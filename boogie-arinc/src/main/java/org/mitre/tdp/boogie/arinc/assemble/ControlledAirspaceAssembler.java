@@ -1,5 +1,8 @@
 package org.mitre.tdp.boogie.arinc.assemble;
 
+import org.slf4j.LoggerFactory;
+import org.slf4j.Logger;
+import org.mitre.tdp.boogie.util.SkipOnFailure;
 import org.mitre.tdp.boogie.Airspace;
 import org.mitre.tdp.boogie.arinc.database.ArincDatabaseFactory;
 import org.mitre.tdp.boogie.arinc.database.ArincFixDatabase;
@@ -44,6 +47,8 @@ public interface ControlledAirspaceAssembler<AIRSPACE> {
   }
 
   final class Standard<AIRSPACE, FIX, SEQUENCE> implements ControlledAirspaceAssembler<AIRSPACE> {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ControlledAirspaceAssembler.class);
     private static final Comparator<ArincControlledAirspaceLeg> LEG_ORDER = Comparator
         .comparingInt(ArincControlledAirspaceLeg::sequenceNumber)
         .thenComparing(leg -> leg.continuationRecordNumber().orElse("0"));
@@ -65,7 +70,7 @@ public interface ControlledAirspaceAssembler<AIRSPACE> {
           ))
           .values().stream()
           .map(Standard::sortInPlace)
-          .map(this::toAirspace);
+          .flatMap(SkipOnFailure.of(LOG, "controlled airspace", group -> ControlledAirspaceKey.from(group.get(0)), this::toAirspace));
     }
 
     private static List<ArincControlledAirspaceLeg> sortInPlace(List<ArincControlledAirspaceLeg> legs) {

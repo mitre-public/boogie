@@ -2,6 +2,9 @@ package org.mitre.boogie.xml.assemble;
 
 import static java.util.Objects.requireNonNull;
 
+import org.slf4j.LoggerFactory;
+import org.slf4j.Logger;
+import org.mitre.tdp.boogie.util.SkipOnFailure;
 import java.util.Collection;
 import java.util.List;
 
@@ -34,6 +37,8 @@ public interface HeliportAssembler<H> {
 
   final class Standard<H, P> implements HeliportAssembler<H> {
 
+    private static final Logger LOG = LoggerFactory.getLogger(HeliportAssembler.class);
+
     private final HeliportAssemblyStrategy<H, P> strategy;
 
     private Standard(HeliportAssemblyStrategy<H, P> strategy) {
@@ -43,7 +48,7 @@ public interface HeliportAssembler<H> {
     @Override
     public Collection<H> assemble(ArincRecords records) {
       return records.heliports().stream()
-          .map(this::assembleOne)
+          .flatMap(SkipOnFailure.of(LOG, "heliport", heliport -> heliport.portInfo().pointInfo().identifier(), this::assembleOne))
           .toList();
     }
 

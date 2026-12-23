@@ -26,7 +26,9 @@ public record ConvertedArincRecords(
     List<ArincControlledAirspaceLeg> arincControlledAirspaceLegs,
     List<ArincRestrictiveAirspaceLeg> arincRestrictiveAirspaceLegs,
     Optional<ArincHeaderOne> arincHeaderOne,
-    List<ArincHeliport> arincHeliports
+    List<ArincHeliport> arincHeliports,
+    List<ArincMsa> arincMsas,
+    List<ArincTaa> arincTaas
 ) {
 
   public ConvertedArincRecords {
@@ -47,5 +49,7 @@ public record ConvertedArincRecords(
     arincRestrictiveAirspaceLegs = List.copyOf(arincRestrictiveAirspaceLegs);
     requireNonNull(arincHeaderOne);
     arincHeliports = List.copyOf(arincHeliports);
+    arincMsas = List.copyOf(arincMsas);
+    arincTaas = List.copyOf(arincTaas);
   }
 }

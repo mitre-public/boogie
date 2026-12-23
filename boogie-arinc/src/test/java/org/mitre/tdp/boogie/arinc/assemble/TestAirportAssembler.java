@@ -2,7 +2,6 @@ package org.mitre.tdp.boogie.arinc.assemble;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.mitre.caasd.commons.Course;
 import org.mitre.caasd.commons.Distance;
 import org.mitre.tdp.boogie.Airport;
 import org.mitre.tdp.boogie.MagneticVariation;
@@ -70,11 +69,11 @@ class TestAirportAssembler {
 
         () -> assertEquals("RW13R", runways.get("RW13R").runwayIdentifier()),
         () -> assertEquals(Distance.ofFeet(12468.00), runways.get("RW13R").length().orElse(null), "RW13R length"),
-        () -> assertEquals(Course.ofDegrees(121.), runways.get("RW13R").course().orElse(null), "RW13R true course"),
+        () -> assertEquals(121., runways.get("RW13R").course().orElseThrow().inDegrees(), 1e-9, "RW13R true course"),
 
         () -> assertEquals("RW31L", runways.get("RW31L").runwayIdentifier()),
         () -> assertEquals(Distance.ofFeet(11248.00), runways.get("RW31L").length().orElse(null), "RW31L length"),
-        () -> assertEquals(Course.ofDegrees(301.), runways.get("RW31L").course().orElse(null), "RW31L true course"),
+        () -> assertEquals(301., runways.get("RW31L").course().orElseThrow().inDegrees(), 1e-9, "RW31L true course"),
 
         () -> assertEquals(Distance.ofFeet(13.), runways.get("RW13R").originElevation().orElse(null), "RW13R origin elevation"),
         () -> assertEquals(Distance.ofFeet(13.), runways.get("RW31L").originElevation().orElse(null), "RW31L origin elevation")

@@ -15,6 +15,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mitre.caasd.commons.Distance;
 import org.mitre.tdp.boogie.Airport;
+import org.mitre.caasd.commons.Course;
 import org.mitre.tdp.boogie.Runway;
 import org.mitre.tdp.boogie.dafif.TestObjects;
 import org.mitre.tdp.boogie.dafif.database.DafifDatabaseFactory;
@@ -60,6 +61,40 @@ public class AirportAssemblerTest {
     assertAll(
         () -> assertEquals(Distance.ofFeet(18.), runways.get("11").originElevation().orElse(null), "11 low end elevation"),
         () -> assertEquals(Distance.ofFeet(69.), runways.get("29").originElevation().orElse(null), "29 high end elevation")
+    );
+  }
+
+  @Test
+  void retainsThePublishedHeadingsOfEachEnd() {
+    Airport airport = assembler.assemble(TestObjects.fakeAirport);
+    Map<String, Runway> runways = airport.runways().stream().collect(Collectors.toMap(Runway::runwayIdentifier, Function.identity()));
+
+    assertAll(
+        () -> assertEquals(Course.ofDegrees(104.0), runways.get("11").course().orElseThrow()),
+        () -> assertEquals(Course.ofDegrees(284.2), runways.get("29").course().orElseThrow())
+    );
+  }
+
+  @Test
+  void resolvesSinglePublishedHeadingsUsingTheOwningAirport() {
+    DafifAirport source = TestObjects.fakeAirport;
+    DafifRunway runway = DafifRunway.builder()
+        .airportIdentification(source.airportIdentification())
+        .lowEndIdentifier("11T").highEndIdentifier("29")
+        .lowEndDegreesLatitude(12.5).lowEndDegreesLongitude(-70.0)
+        .highEndDegreesLatitude(12.5).highEndDegreesLongitude(-69.98)
+        .lowEndMagneticHeading(104.0).highEndMagneticHeading(295.0)
+        .build();
+
+    DafifTerminalAreaDatabase database = DafifDatabaseFactory.newTerminalAreaDatabase(List.of(source), List.of(runway),
+        List.of(), List.of(), List.of());
+    Airport airport = AirportAssembler.standard(database).assemble(source);
+    Map<String, Runway> ends = airport.runways().stream().collect(Collectors.toMap(Runway::runwayIdentifier, Function.identity()));
+    Course low = ends.get("11T").course().orElseThrow();
+    Course high = ends.get("29").course().orElseThrow();
+    assertAll(
+        () -> assertEquals(104.0, low.inDegrees(), 0.0001, "Published true heading"),
+        () -> assertEquals(297.0, high.inDegrees(), 0.0001, "Magnetic 295 with the airport's 2 degrees east")
     );
   }
 }

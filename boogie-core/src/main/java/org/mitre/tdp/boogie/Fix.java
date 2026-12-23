@@ -11,6 +11,7 @@ import org.mitre.caasd.commons.Course;
 import org.mitre.caasd.commons.Distance;
 import org.mitre.caasd.commons.HasPosition;
 import org.mitre.caasd.commons.LatLong;
+import org.mitre.tdp.boogie.util.TrueCourses;
 
 /**
  * In Boogie's simplified worldview a fix is any named reference point in space (this could be a VOR, NDB, waypoint, etc.) and is
@@ -38,15 +39,28 @@ public interface Fix extends HasPosition {
   }
 
   /**
-   * Special-case representation of a fix where the position is determined by projecting a distance along a certain radial from an
-   * existing fix.
+   * Special-case representation of a fix where the position is determined by projecting a distance along a magnetic radial from
+   * an existing fix.
    *
-   * @param origin   the fix representing the origin of the projection
-   * @param bearing  the bearing to project along from the fix
-   * @param distance the distance to project along the bearing
+   * <p>The radial is converted to true with the origin's variation (the station declination for a VOR), falling back to
+   * {@link Declinations#approx(double, double)} at the origin when the origin carries none.
+   *
+   * @param identifier     the identifier as sourced, e.g. {@code JFK090010}
+   * @param origin         the fix representing the origin of the projection
+   * @param magneticRadial the published magnetic radial from the origin
+   * @param distance       the distance to project along the radial
    */
-  static FixRadialDistance fixRadialDistance(Fix origin, Course bearing, Distance distance) {
-    return new FixRadialDistance(origin, bearing, distance);
+  static FixRadialDistance fixRadialDistance(String identifier, Fix origin, double magneticRadial, Distance distance) {
+    requireNonNull(origin, "Origin cannot be null.");
+    MagneticVariation variation = origin.magneticVariation().orElseGet(() -> MagneticVariation.ofDegrees(Declinations.approx(origin.latitude(), origin.longitude())));
+    return new FixRadialDistance(identifier, origin, TrueCourses.fromMagnetic(magneticRadial, variation), distance);
+  }
+
+  /**
+   * As {@link #fixRadialDistance(String, Fix, double, Distance)} with a radial already referenced to true north.
+   */
+  static FixRadialDistance fixRadialDistance(String identifier, Fix origin, Course trueRadial, Distance distance) {
+    return new FixRadialDistance(identifier, origin, trueRadial, distance);
   }
 
   /**
@@ -265,6 +279,8 @@ public interface Fix extends HasPosition {
 
   final class FixRadialDistance implements Fix {
 
+    private final String identifier;
+
     private final Fix origin;
 
     private final Course radial;
@@ -273,28 +289,18 @@ public interface Fix extends HasPosition {
 
     private final LatLong projectedLocation;
 
-    private FixRadialDistance(Fix origin, Course radial, Distance distance) {
-      this.origin = requireNonNull(origin);
-      this.radial = requireNonNull(radial);
-      this.distance = requireNonNull(distance);
-      this.projectedLocation = makeProjectedLocation(origin, radial, distance);
+    private FixRadialDistance(String identifier, Fix origin, Course radial, Distance distance) {
+      this.identifier = requireNonNull(identifier, "Identifier cannot be null.");
+      this.origin = requireNonNull(origin, "Origin cannot be null.");
+      this.radial = requireNonNull(radial, "Radial cannot be null.");
+      this.distance = requireNonNull(distance, "Distance cannot be null.");
+      this.projectedLocation = origin.latLong().project(radial, distance);
     }
 
-    private static LatLong makeProjectedLocation(Fix origin, Course radial, Distance distance) {
-
-      MagneticVariation variation = origin.magneticVariation()
-          .orElseGet(() -> MagneticVariation.ofDegrees(Declinations.approx(origin.latitude(), origin.longitude())));
-
-      return origin.latLong().project(variation.magneticToTrue(radial), distance);
-    }
-
+    /** The identifier as sourced, e.g. {@code JFK090010}. */
     @Override
     public String fixIdentifier() {
-      return String.format("%s%03d%03d",
-          origin.fixIdentifier(),
-          Double.valueOf(radial.inDegrees()).intValue(),
-          Double.valueOf(distance.inNauticalMiles()).intValue()
-      );
+      return identifier;
     }
 
     @Override
@@ -311,6 +317,7 @@ public interface Fix extends HasPosition {
       return origin;
     }
 
+    /** The true radial from the origin. */
     public Course radial() {
       return radial;
     }
@@ -333,7 +340,8 @@ public interface Fix extends HasPosition {
         return false;
       }
       FixRadialDistance that = (FixRadialDistance) o;
-      return Objects.equals(origin, that.origin)
+      return Objects.equals(identifier, that.identifier)
+          && Objects.equals(origin, that.origin)
           && Objects.equals(radial, that.radial)
           && Objects.equals(distance, that.distance)
           && Objects.equals(projectedLocation, that.projectedLocation);
@@ -341,13 +349,14 @@ public interface Fix extends HasPosition {
 
     @Override
     public int hashCode() {
-      return Objects.hash(origin, radial, distance, projectedLocation);
+      return Objects.hash(identifier, origin, radial, distance, projectedLocation);
     }
 
     @Override
     public String toString() {
       return "FixRadialDistance{" +
-          "origin=" + origin +
+          "identifier='" + identifier + '\'' +
+          ", origin=" + origin +
           ", radial=" + radial +
           ", distance=" + distance +
           ", projectedLocation=" + projectedLocation +

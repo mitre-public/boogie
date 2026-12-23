@@ -10,6 +10,7 @@ import java.util.Optional;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.PathTerminator;
+import org.mitre.caasd.commons.Course;
 import org.mitre.tdp.boogie.TurnDirection;
 import org.mitre.tdp.boogie.alg.resolve.ElementType;
 import org.mitre.tdp.boogie.alg.resolve.ResolvedToken;
@@ -92,8 +93,13 @@ public final class ExpandedRouteLeg implements Serializable, Leg {
   }
 
   @Override
-  public Optional<Double> outboundMagneticCourse() {
-    return leg.outboundMagneticCourse();
+  public Optional<Course> inboundCourse() {
+    return leg.inboundCourse();
+  }
+
+  @Override
+  public Optional<Course> outboundCourse() {
+    return leg.outboundCourse();
   }
 
   @Override
@@ -102,7 +108,7 @@ public final class ExpandedRouteLeg implements Serializable, Leg {
   }
 
   @Override
-  public Optional<Double> theta() {
+  public Optional<Course> theta() {
     return leg.theta();
   }
 

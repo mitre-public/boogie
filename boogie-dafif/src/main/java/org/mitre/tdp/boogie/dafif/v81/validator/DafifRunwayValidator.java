@@ -43,8 +43,6 @@ public class DafifRunwayValidator implements Predicate<DafifRecord> {
         && containsParsedField(dafifRecord, "width", missingFieldConsumer)
         && containsParsedField(dafifRecord, "highEndSlope", missingFieldConsumer)
         && containsParsedField(dafifRecord, "lowEndSlope", missingFieldConsumer)
-        && containsParsedField(dafifRecord, "trueHeadingHighEnd", missingFieldConsumer)
-        && containsParsedField(dafifRecord, "trueHeadingLowEnd", missingFieldConsumer)
         && containsParsedField(dafifRecord, "cycleDate", missingFieldConsumer);
   }
 }

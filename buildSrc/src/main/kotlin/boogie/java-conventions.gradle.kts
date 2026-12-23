@@ -58,7 +58,7 @@ publishing {
         }
     }
 
-    val ghprToken: String? by project
+    val ghprToken: String? = providers.gradleProperty("ghprToken").orNull
     repositories {
         maven {
             name = "boogie-public"
@@ -76,7 +76,7 @@ publishing {
 
 configure<JavaPluginExtension> {
     toolchain {
-        languageVersion.set(JavaLanguageVersion.of(17))
+        languageVersion.set(JavaLanguageVersion.of(21))
     }
 
     withSourcesJar()

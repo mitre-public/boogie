@@ -48,7 +48,7 @@ The expander, lookup indexes, and `RouteDetails` are constructed once per trial.
 Only expansion is timed, including tokenization, resolution, graph selection, summarization, and leg conversion.
 Logging is disabled, and no external navigation data files are required.
 
-Run from the repository root with JDK 17:
+Run from the repository root with JDK 21:
 
 ```shell
 ./gradlew :boogie-routes:jmh
@@ -57,7 +57,7 @@ Run from the repository root with JDK 17:
 On macOS, if the default Java version is newer than the Gradle wrapper supports:
 
 ```shell
-JAVA_HOME=$(/usr/libexec/java_home -v 17) ./gradlew :boogie-routes:jmh
+JAVA_HOME=$(/usr/libexec/java_home -v 21) ./gradlew :boogie-routes:jmh
 ```
 
 The benchmark uses one thread, two fresh JVM forks per case with a fixed 512 MiB heap, five one-second warmup iterations,

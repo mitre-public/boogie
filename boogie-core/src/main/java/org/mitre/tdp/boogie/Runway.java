@@ -60,7 +60,7 @@ public interface Runway {
   Optional<Distance> length();
 
   /**
-   * The <i>true</i> course of the runway (where it's pointing).
+   * The true alignment of this runway end, either published or calculated from the reciprocal runway end.
    *
    * <p>This field is left optional to support varied types of things which show up as "runways" in various data sources (lakes
    * for seaplane bases in CIFP...). Clients are free to default this behind the interface but the framework can defer decisions

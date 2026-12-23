@@ -49,7 +49,7 @@ class TestArincLocalizerGlideSlope {
         () -> assertEquals("RW04L", localizer.runwayIdentifier(), "RunwayIdentifier"),
         () -> assertEquals(40.65294d, localizer.localizerLatitude().orElseThrow(AssertionError::new), 0.02, "LocalizerLatitude"),
         () -> assertEquals(-73.76221d, localizer.localizerLongitude().orElseThrow(AssertionError::new), 0.02, "LocalizerLongitude"),
-        () -> assertEquals(44.0d, localizer.localizerBearing().orElseThrow(AssertionError::new), "LocalizerBearing"),
+        () -> assertEquals(44.0d, localizer.localizerBearing().orElseThrow(AssertionError::new).degrees(), "LocalizerBearing"),
         () -> assertEquals(40.6253d, localizer.glideSlopeLatitude().orElseThrow(AssertionError::new), 0.02, "GlideSlopeLatitude"),
         () -> assertEquals(-73.76221d, localizer.glideSlopeLongitude().orElseThrow(AssertionError::new), 0.02, "GlideSlopeLongitude"),
         () -> assertEquals(Integer.valueOf(605), localizer.localizerPosition().orElseThrow(AssertionError::new), "LocalizerPosition"),

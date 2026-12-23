@@ -31,9 +31,15 @@ try (InputStream is = new FileInputStream("arinc424.xml")) {
 
 ### OneshotXmlParser — assembled client types
 
-Streams the XML, assembles all record types on-the-fly, and returns typed client collections plus
-lookup databases. All assembly (fixes, airports, airways, procedures, heliports) happens inline
-during streaming — no buffering of intermediate model objects.
+Streams the XML and returns typed client collections plus lookup databases. Fixes, airports and
+heliports are assembled as they stream in. Airways and airports with procedures are held until the
+stream ends, then assembled, so references to records later in the document resolve.
+
+Assembled courses are true north and follow the same rules as boogie-arinc: a procedure leg's
+magnetic course uses the leg's or procedure's design variation, then the recommended navaid's, then the
+airport's, then the fix's; theta uses the recommended navaid's; an RF leg's theta is its inbound
+course; airway courses use the fix's. East variation is positive. Records that fail to assemble are
+logged and skipped.
 
 ```java
 try (InputStream is = new FileInputStream("arinc424.xml")) {

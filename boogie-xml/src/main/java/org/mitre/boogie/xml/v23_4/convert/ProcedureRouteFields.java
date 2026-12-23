@@ -1,5 +1,8 @@
 package org.mitre.boogie.xml.v23_4.convert;
 
+import java.math.BigDecimal;
+import java.util.List;
+
 import org.mitre.boogie.xml.model.ArincTransition;
 
 /**
@@ -40,7 +43,8 @@ record ProcedureRouteFields(
     String lnavVnavLevelOfServiceName,
     Long procedureTch,
     Integer glideSlopeInterceptAltitude,
-    Boolean baroVnavNotAuthorized
+    Boolean baroVnavNotAuthorized,
+    List<BigDecimal> authorizedRnpLevelsOfService
 ) {
 
   void applyTo(ArincTransition.Builder builder) {
@@ -68,7 +72,8 @@ record ProcedureRouteFields(
         .lnavVnavLevelOfServiceName(lnavVnavLevelOfServiceName)
         .procedureTch(procedureTch)
         .glideSlopeInterceptAltitude(glideSlopeInterceptAltitude)
-        .baroVnavNotAuthorized(baroVnavNotAuthorized);
+        .baroVnavNotAuthorized(baroVnavNotAuthorized)
+        .authorizedRnpLevelsOfService(authorizedRnpLevelsOfService);
   }
 
   static Builder builder() {
@@ -100,6 +105,7 @@ record ProcedureRouteFields(
     private Long procedureTch;
     private Integer glideSlopeInterceptAltitude;
     private Boolean baroVnavNotAuthorized;
+    private List<BigDecimal> authorizedRnpLevelsOfService;
 
     private Builder() {
     }
@@ -224,6 +230,11 @@ record ProcedureRouteFields(
       return this;
     }
 
+    Builder authorizedRnpLevelsOfService(List<BigDecimal> authorizedRnpLevelsOfService) {
+      this.authorizedRnpLevelsOfService = authorizedRnpLevelsOfService;
+      return this;
+    }
+
     ProcedureRouteFields build() {
       return new ProcedureRouteFields(
           rnavPbnNavSpec,
@@ -249,7 +260,8 @@ record ProcedureRouteFields(
           lnavVnavLevelOfServiceName,
           procedureTch,
           glideSlopeInterceptAltitude,
-          baroVnavNotAuthorized
+          baroVnavNotAuthorized,
+          authorizedRnpLevelsOfService
       );
     }
   }

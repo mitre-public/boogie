@@ -19,6 +19,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mitre.caasd.commons.LatLong;
+import org.mitre.caasd.commons.Course;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.PathTerminator;
@@ -136,7 +137,7 @@ class RedundantFixTerminatingLegCombinerTest {
         () -> assertEquals(Range.atLeast(3000.), result.altitudeConstraint()),
         () -> assertEquals(Range.atMost(220.), result.speedConstraint()),
         () -> assertEquals(sid.pathTerminator(), result.pathTerminator()),
-        () -> assertEquals(sid.outboundMagneticCourse(), result.outboundMagneticCourse()),
+        () -> assertEquals(sid.outboundCourse(), result.outboundCourse()),
         () -> assertEquals(sid.sequenceNumber(), result.sequenceNumber())
     );
   }
@@ -216,20 +217,20 @@ class RedundantFixTerminatingLegCombinerTest {
   }
 
   private static ExpandedRouteLeg leg(ElementType type, int sequence, Range<Double> altitude, Range<Double> speed) {
-    return new ExpandedRouteLeg(type.name(), type, "", Leg.cfBuilder(JOIN, sequence, (double) sequence)
+    return new ExpandedRouteLeg(type.name(), type, "", Leg.cfBuilder(JOIN, sequence, Course.ofDegrees((double) sequence))
         .altitudeConstraint(altitude)
         .speedConstraint(speed)
         .build());
   }
 
   private static ExpandedRouteLeg rnpLeg(ElementType type, int sequence, Double rnp) {
-    return new ExpandedRouteLeg(type.name(), type, "", Leg.cfBuilder(JOIN, sequence, (double) sequence)
+    return new ExpandedRouteLeg(type.name(), type, "", Leg.cfBuilder(JOIN, sequence, Course.ofDegrees((double) sequence))
         .rnp(rnp)
         .build());
   }
 
   private static ExpandedRouteLeg flyOverLeg(ElementType type, int sequence, boolean flyOver) {
-    return new ExpandedRouteLeg(type.name(), type, "", Leg.cfBuilder(JOIN, sequence, (double) sequence)
+    return new ExpandedRouteLeg(type.name(), type, "", Leg.cfBuilder(JOIN, sequence, Course.ofDegrees((double) sequence))
         .isFlyOverFix(flyOver)
         .build());
   }

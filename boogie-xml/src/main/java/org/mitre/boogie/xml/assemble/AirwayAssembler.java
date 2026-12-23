@@ -2,6 +2,9 @@ package org.mitre.boogie.xml.assemble;
 
 import static java.util.Objects.requireNonNull;
 
+import org.slf4j.LoggerFactory;
+import org.slf4j.Logger;
+import org.mitre.tdp.boogie.util.SkipOnFailure;
 import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -36,6 +39,8 @@ public interface AirwayAssembler<A> {
 
   final class Standard<A, F, L> implements AirwayAssembler<A> {
 
+    private static final Logger LOG = LoggerFactory.getLogger(AirwayAssembler.class);
+
     private final AirwayAssemblyStrategy<A, F, L> strategy;
     private final XmlFixDatabase<F> xmlFixDatabase;
 
@@ -46,7 +51,7 @@ public interface AirwayAssembler<A> {
 
     @Override
     public Stream<A> assemble(Collection<ArincAirway> airways) {
-      return airways.stream().map(this::assembleOne);
+      return airways.stream().flatMap(SkipOnFailure.of(LOG, "airway", ArincAirway::identifier, this::assembleOne));
     }
 
     private A assembleOne(ArincAirway airway) {

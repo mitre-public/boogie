@@ -40,7 +40,7 @@ fun registerJmhTask(
     mainClass.set("org.openjdk.jmh.Main")
     classpath = jmh.runtimeClasspath
     javaLauncher.set(javaToolchains.launcherFor {
-        languageVersion.set(JavaLanguageVersion.of(17))
+        languageVersion.set(JavaLanguageVersion.of(21))
     })
 
     val resultFile = layout.buildDirectory.file("reports/jmh/$resultFileName")

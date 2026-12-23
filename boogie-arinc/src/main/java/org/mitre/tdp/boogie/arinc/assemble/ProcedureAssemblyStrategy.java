@@ -1,24 +1,36 @@
 package org.mitre.tdp.boogie.arinc.assemble;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import javax.annotation.Nullable;
 
+import org.mitre.caasd.commons.Course;
 import org.mitre.tdp.boogie.CategoryOrType;
 import org.mitre.tdp.boogie.Fix;
+import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.Leg;
+import org.mitre.tdp.boogie.LevelsOfService;
+import org.mitre.tdp.boogie.Msa;
 import org.mitre.tdp.boogie.PathTerminator;
 import org.mitre.tdp.boogie.Procedure;
 import org.mitre.tdp.boogie.ProcedureType;
 import org.mitre.tdp.boogie.RequiredNavigationEquipage;
+import org.mitre.tdp.boogie.Taa;
 import org.mitre.tdp.boogie.Transition;
 import org.mitre.tdp.boogie.TransitionType;
 import org.mitre.tdp.boogie.TurnDirection;
+import org.mitre.tdp.boogie.arinc.model.ArincMsa;
 import org.mitre.tdp.boogie.arinc.model.ArincProcedureLeg;
+import org.mitre.tdp.boogie.arinc.model.ArincTaa;
+import org.mitre.tdp.boogie.arinc.v18.field.MagneticTrueIndicator;
 
-import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Range;
 import org.mitre.tdp.boogie.util.StandardizedTransitionName;
+import org.mitre.tdp.boogie.util.TrueCourses;
+
+import static java.util.Objects.isNull;
 
 /**
  * Strategy class for generating used-defined records from 424 procedure information. Used with {@link ProcedureAssembler}.
@@ -26,8 +38,7 @@ import org.mitre.tdp.boogie.util.StandardizedTransitionName;
 public interface ProcedureAssemblyStrategy<P, T, L, F> {
 
   /**
-   * Procedure assembly strategy for building {@link Procedure.Standard}, {@link Transition.Standard}, and {@link Leg.Standard}
-   * definitions from procedure records defined in a 424 file.
+   * Builds standard procedures, transitions, and legs from 424 records, including resolved MSA/TAA references.
    */
   static ProcedureAssemblyStrategy<Procedure, Transition, Leg, Fix> standard() {
     return new Standard();
@@ -41,8 +52,8 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
    * that information an up-leveled required equipage to the basic categories most clients expect. Deriving this from the
    * 424 specification for all the legs in a procedure is non-trivial and easy to get wrong.
    *
-   * @param representative             a leg supplying the procedure's shared identifier, airport, and subsection metadata;
-   *                                   not necessarily the lowest-sequence leg or a leg from any particular transition type
+   * @param representative             the first leg of a common transition, otherwise a runway transition, otherwise any available
+   *                                   transition, supplying the procedure's shared identifier, airport, and subsection metadata
    * @param requiredNavigationEquipage the inferred minimum required navigation equipage for the procedure, this is derived from
    *                                   the various fine-grained transition-level equipage codes provided in the 424
    * @param transitions                the sequence of converted transition that make up the procedure, converted with {@code .convertTransition(...)}
@@ -58,8 +69,15 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
    * @param transitionType the inferred transition type, the transition type is useful for sequencing likely transition transit
    *                       order (e.g. {@code RUNWAY->COMMON->ENROUTE} for a SID)
    * @param legs           the sequence of converted procedure legs that make up the transition, converted with {@code .convertLeg(...)}
+   * @param msa            the MSA referenced by this transition, or null if absent or ambiguous
+   * @param taa            the TAA referenced by this transition, or null if absent or ambiguous
+   * @param levelsOfService the levels of service from the transition's Procedure Data Continuation record (on a final approach's
+   *                        final approach fix leg), or null when it has none
+   * @param procedureDesignMagneticVariation the magnetic variation used to design the procedure, when known
+   * @param airportMagneticVariation         the owning airport's or heliport's magnetic variation, when its record is present
    */
-  T convertTransition(ArincProcedureLeg representative, TransitionType transitionType, List<L> legs);
+  T convertTransition(ArincProcedureLeg representative, TransitionType transitionType, List<L> legs, @Nullable ArincMsa msa, @Nullable ArincTaa taa,
+      @Nullable LevelsOfService levelsOfService, @Nullable MagneticVariation procedureDesignMagneticVariation, @Nullable MagneticVariation airportMagneticVariation);
 
   /**
    * Converts the provided procedure leg and its (optional) associated fix, (optional) recommended navaid, and (optional) center
@@ -75,8 +93,11 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
    * @param associatedFix     the converted associated fix referenced by the leg (there may not be one)
    * @param recommendedNavaid the converted recommended navaid record referenced by the leg (there may not be one)
    * @param centerFix         the converted center fix record referenced by the leg (there may not be one)
+   * @param procedureDesignMagneticVariation        the magnetic variation used to design the procedure, when known.
+   * @param airportMagneticVariation                the owning airport's or heliport's magnetic variation, when its record is present
    */
-  L convertLeg(ArincProcedureLeg leg, @Nullable F associatedFix, @Nullable F recommendedNavaid, @Nullable F centerFix);
+  L convertLeg(ArincProcedureLeg leg, @Nullable F associatedFix, @Nullable F recommendedNavaid, @Nullable F centerFix,
+      @Nullable MagneticVariation procedureDesignMagneticVariation, @Nullable MagneticVariation airportMagneticVariation);
 
   final class Standard implements ProcedureAssemblyStrategy<Procedure, Transition, Leg, Fix> {
 
@@ -84,13 +105,36 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
     }
 
     @Override
-    public Leg convertLeg(ArincProcedureLeg leg, @Nullable Fix associatedFix, @Nullable Fix recommendedNavaid, @Nullable Fix centerFix) {
+    public Leg convertLeg(ArincProcedureLeg leg, @Nullable Fix associatedFix, @Nullable Fix recommendedNavaid, @Nullable Fix centerFix, @Nullable MagneticVariation procedureDesignMagneticVariation, @Nullable MagneticVariation airportMagneticVariation) {
 
       Range<Double> speedConstraint = leg.speedLimitDescription()
-          .map(s -> SpeedLimitToRange.INSTANCE.apply(s, leg.speedLimit().map(Integer::doubleValue).orElse(null))).orElse(Range.all());
+          .map(s -> SpeedLimitToRange.INSTANCE.apply(s, leg.speedLimit().map(Integer::doubleValue).orElse(null)))
+          .orElse(Range.all());
 
       Range<Double> altitudeConstraint = leg.altitudeDescription()
-          .map(s -> AltitudeLimitToRange.INSTANCE.apply(s, leg.minAltitude1().orElse(null), leg.minAltitude2().orElse(null))).orElse(Range.all());
+          .map(s -> AltitudeLimitToRange.INSTANCE.apply(s, leg.minAltitude1().orElse(null), leg.minAltitude2().orElse(null)))
+          .orElse(Range.all());
+
+      // On RF legs the theta columns carry the inbound tangential track, a magnetic course rather than a navaid radial.
+      boolean radiusToFix = PathTerminator.RF.equals(leg.pathTerm());
+
+      // Variations are resolved only when a magnetic course is converted, so a leg without one never looks them up (or fails on them).
+      // The fix assembler gives every navaid a variation (published, else modeled), so a resolved navaid without one is bad data.
+      Supplier<MagneticVariation> navaidMagvar = () -> isNull(recommendedNavaid) ? null : recommendedNavaid.magneticVariation()
+          .orElseThrow(() -> new IllegalStateException("No magnetic variation on recommended navaid " + recommendedNavaid.fixIdentifier()));
+      Supplier<MagneticVariation> pathMagvar = () -> ProcedureCourseVariations.path(leg, procedureDesignMagneticVariation, navaidMagvar.get(), airportMagneticVariation);
+
+      Course outboundCourse = leg.outboundCourse()
+          .map(course -> course.toTrue(pathMagvar))
+          .orElse(null);
+      Course inboundCourse = leg.theta()
+          .filter(value -> radiusToFix)
+          .map(track -> TrueCourses.fromMagnetic(track, pathMagvar.get()))
+          .orElse(null);
+      // Theta is a radial of the recommended navaid, so it uses the navaid's variation.
+      Course theta = leg.theta().filter(value -> !radiusToFix)
+          .map(radial -> TrueCourses.fromMagnetic(radial, ProcedureCourseVariations.theta(leg, navaidMagvar.get())))
+          .orElse(null);
 
       return Leg.builder(leg.pathTerm(), leg.sequenceNumber())
           .associatedFix(associatedFix)
@@ -98,8 +142,9 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
           .centerFix(centerFix)
           .speedConstraint(speedConstraint)
           .altitudeConstraint(altitudeConstraint)
-          .outboundMagneticCourse(leg.outboundMagneticCourse().orElse(null))
-          .theta(leg.theta().orElse(null))
+          .inboundCourse(inboundCourse)
+          .outboundCourse(outboundCourse)
+          .theta(theta)
           .rho(leg.rho().orElse(null))
           .rnp(leg.rnp().orElse(null))
           .verticalAngle(leg.verticalAngle().orElse(null))
@@ -113,10 +158,11 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
           .build();
     }
 
-    private static final Set<CategoryOrType> DEFAULT = ImmutableSet.of(CategoryOrType.NOT_SPECIFIED);
+    private static final Set<CategoryOrType> DEFAULT = Set.of(CategoryOrType.NOT_SPECIFIED);
 
     @Override
-    public Transition convertTransition(ArincProcedureLeg representative, TransitionType transitionType, List<Leg> legs) {
+    public Transition convertTransition(ArincProcedureLeg representative, TransitionType transitionType, List<Leg> legs, @Nullable ArincMsa msa, @Nullable ArincTaa taa,
+        @Nullable LevelsOfService levelsOfService, @Nullable MagneticVariation procedureDesignMagneticVariation, @Nullable MagneticVariation airportMagneticVariation) {
 
       String identifier = TransitionType.MISSED.equals(transitionType)
           ? "MISSED"
@@ -129,18 +175,53 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
           .transitionType(transitionType)
           .legs(legs)
           .categoryOrTypes(categoryOrType)
+          .msa(Optional.ofNullable(msa).map(m -> convertMsa(m, representative, procedureDesignMagneticVariation, airportMagneticVariation)).orElse(null))
+          .taa(Optional.ofNullable(taa).map(t -> convertTaa(t, representative, procedureDesignMagneticVariation, airportMagneticVariation)).orElse(null))
+          .levelsOfService(levelsOfService)
           .build();
     }
 
     @Override
     public Procedure convertProcedure(ArincProcedureLeg representative, RequiredNavigationEquipage requiredNavigationEquipage, List<Transition> transitions) {
       return Procedure.builder()
-          .procedureIdentifier(representative.sidStarIdentifier()) // or approach...
-          .airportIdentifier(representative.airportIdentifier())
+          .procedureIdentifier(representative.sidStarApproachIdentifier())
+          .airportIdentifier(representative.airportHeliportIdentifier())
           .procedureType(toProcedureType(representative.subSectionCode().orElseThrow()))
           .requiredNavigationEquipage(requiredNavigationEquipage)
           .transitions(transitions)
           .build();
+    }
+
+    /** 
+     * Converts MSA bearings to true with the procedure's variation. 
+     */
+    private Msa.Record<ArincMsa> convertMsa(ArincMsa msa, ArincProcedureLeg representative, @Nullable MagneticVariation procedureDesignMagneticVariation, @Nullable MagneticVariation airportMagneticVariation) {
+      boolean trueBearings = msa.magneticTrueIndicator() == MagneticTrueIndicator.T;
+      MagneticVariation v = trueBearings ? MagneticVariation.ZERO : ProcedureCourseVariations.altitudes(representative, procedureDesignMagneticVariation, airportMagneticVariation);
+      return Msa.record(msa, Msa.builder()
+          .centerFixIdentifier(msa.centerFixIdentifier())
+          .trueBearings(trueBearings)
+          .sectors(msa.sectors().stream().map(sector -> new Msa.StandardSector(
+              TrueCourses.fromMagnetic(sector.sectorBearingBegin(), v), TrueCourses.fromMagnetic(sector.sectorBearingEnd(), v),
+              sector.sectorAltitude(), sector.sectorRadius())).toList())
+          .build());
+    }
+
+    /** 
+     * Converts TAA bearings to true with the procedure's variation. 
+     */
+    private Taa.Record<ArincTaa> convertTaa(ArincTaa taa, ArincProcedureLeg representative, @Nullable MagneticVariation procedureDesignMagneticVariation, @Nullable MagneticVariation airportMagneticVariation) {
+      boolean trueBearings = taa.magneticTrueIndicator().filter(MagneticTrueIndicator.T::equals).isPresent();
+      MagneticVariation v = trueBearings ? MagneticVariation.ZERO : ProcedureCourseVariations.altitudes(representative, procedureDesignMagneticVariation, airportMagneticVariation);
+      return Taa.record(taa, Taa.builder()
+          .taaIafWaypointIdentifier(taa.taaIafWaypointIdentifier())
+          .taaSectorIdentifier(taa.taaSectorIdentifier())
+          .sectorBearingWaypointIdentifier(taa.sectorBearingWaypointIdentifier().orElse(null))
+          .trueBearings(trueBearings)
+          .sectors(taa.sectors().stream().map(sector -> new Taa.StandardSector(
+              TrueCourses.fromMagnetic(sector.sectorBearingBegin(), v), TrueCourses.fromMagnetic(sector.sectorBearingEnd(), v),
+              sector.sectorAltitude(), sector.sectorRadiusStart(), sector.sectorRadiusEnd(), sector.procedureTurn())).toList())
+          .build());
     }
 
     private TurnDirection toTurnDirection(org.mitre.tdp.boogie.arinc.v18.field.TurnDirection turnDirection) {
@@ -152,15 +233,12 @@ public interface ProcedureAssemblyStrategy<P, T, L, F> {
     }
 
     private ProcedureType toProcedureType(String subSectionCode) {
-      if ("F".equals(subSectionCode)) {
-        return ProcedureType.APPROACH;
-      } else if ("E".equals(subSectionCode)) {
-        return ProcedureType.STAR;
-      } else if ("D".equals(subSectionCode)) {
-        return ProcedureType.SID;
-      } else {
-        throw new IllegalArgumentException("Unable to classify subSectionCode as a ProcedureType: ".concat(subSectionCode));
-      }
+      return switch (subSectionCode) {
+        case "F" -> ProcedureType.APPROACH;
+        case "E" -> ProcedureType.STAR;
+        case "D" -> ProcedureType.SID;
+        default -> throw new IllegalArgumentException("Unable to classify subSectionCode as a ProcedureType: ".concat(subSectionCode));
+      };
     }
   }
 }

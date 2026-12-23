@@ -25,12 +25,15 @@ import org.mitre.tdp.boogie.arinc.v18.AirportSpec;
 import org.mitre.tdp.boogie.arinc.v18.AirportValidator;
 import org.mitre.tdp.boogie.arinc.v18.ProcedureLegSpec;
 import org.mitre.tdp.boogie.arinc.v18.ProcedureLegValidator;
+import org.mitre.tdp.boogie.arinc.v18.MsaSpec;
+import org.mitre.tdp.boogie.arinc.v18.MsaValidator;
 import org.mitre.tdp.boogie.arinc.v18.RunwaySpec;
 import org.mitre.tdp.boogie.arinc.v18.RunwayValidator;
 import org.mitre.tdp.boogie.arinc.v18.VhfNavaidSpec;
 import org.mitre.tdp.boogie.arinc.v18.VhfNavaidValidator;
 import org.mitre.tdp.boogie.arinc.v18.WaypointSpec;
 import org.mitre.tdp.boogie.arinc.v18.WaypointValidator;
+import org.mitre.tdp.boogie.arinc.v18.ProcedureDataContinuationSpec;
 
 /**
  * Checks the CIFP-derived "specials" files (see {@link SpecialsFileGenerator}) look like the FAA specials files to the parsers:
@@ -59,7 +62,8 @@ class OneshotRecordParserSpecialsTest {
         WaypointSpec.class, new WaypointValidator(missing),
         AirportSpec.class, new AirportValidator(missing),
         ProcedureLegSpec.class, new ProcedureLegValidator(missing),
-        RunwaySpec.class, new RunwayValidator(missing)
+        RunwaySpec.class, new RunwayValidator(missing),
+        MsaSpec.class, new MsaValidator(missing)
     ).get(specType);
   }
 
@@ -89,7 +93,9 @@ class OneshotRecordParserSpecialsTest {
             AirportSpec.class, 1L,
             ProcedureLegSpec.class, 26L,
             RunwaySpec.class, 1L,
-            Void.class, 3L // header, FAF 'W' continuation and MSA records are unsupported
+            MsaSpec.class, 1L,
+            ProcedureDataContinuationSpec.class, 1L, // the FAF's levels of service
+            Void.class, 1L // header
         ),
         counts
     );
@@ -110,6 +116,9 @@ class OneshotRecordParserSpecialsTest {
 
       String filled = line.substring(0, 123) + String.format("%05d2101", i);
       Predicate<ArincRecord> validator = validator(specType(line), (r, field) -> missing.add(field));
+      if (validator == null) {
+        continue; // a continuation joined to its primary rather than validated on its own
+      }
       ArincRecord record = asIs.get();
       ArincRecord filledRecord = PARSER.parse(filled).orElseThrow();
 

@@ -23,6 +23,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.mitre.caasd.commons.LatLong;
+import org.mitre.caasd.commons.Course;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.PathTerminator;
@@ -36,16 +37,16 @@ class SequentialLegCollapserTest {
   private static final SimilarFixTerminatingLeg SIMILAR_FIX_TERMINATING_LEG = SimilarFixTerminatingLeg.INSTANCE;
   private static final PreferredLeg PREFERRED_LEG = PreferredLeg.INSTANCE;
   private static final CollapsedElementType COLLAPSED_ELEMENT_TYPE = CollapsedElementType.INSTANCE;
-  private static final ExpandedRouteLeg CF = new ExpandedRouteLeg("STAR", STAR, "", Leg.cfBuilder(Fix.builder().fixIdentifier("VAN").latLong(LatLong.of(0.0, 0.0)).build(), 10, 100.0).rnp(2.).build());
+  private static final ExpandedRouteLeg CF = new ExpandedRouteLeg("STAR", STAR, "", Leg.cfBuilder(Fix.builder().fixIdentifier("VAN").latLong(LatLong.of(0.0, 0.0)).build(), 10, Course.ofDegrees(100.0)).rnp(2.).build());
 
   private static final Leg VAN = Leg.tfBuilder(Fix.builder().fixIdentifier("VAN").latLong(LatLong.of(0.0, 0.0)).build(), 10).build();
   private static final Leg DAVID = Leg.tfBuilder(Fix.builder().fixIdentifier("DAVID").latLong(LatLong.of(0.0, 0.0)).build(), 10).build();
-  private static final Leg VI = Leg.builder(PathTerminator.VI, 10).outboundMagneticCourse(10.0).build();
+  private static final Leg VI = Leg.builder(PathTerminator.VI, 10).outboundCourse(Course.ofDegrees(10.0)).build();
   private static final Leg FM = Leg.builder(PathTerminator.FM, 10).build();
   private static final Leg ALEX = Leg.dfBuilder(Fix.builder().fixIdentifier("VAN").latLong(LatLong.of(0.0, 0.0)).build(), 10).build();
   private static final Map<ElementType, ExpandedRouteLeg> legsByType = ImmutableMap.of(
       SID, new ExpandedRouteLeg("SID", SID, "", Leg.tfBuilder(Fix.builder().fixIdentifier("VAN").latLong(LatLong.of(0.0, 0.0)).build(), 10).rnp(2.).build()),
-      STAR, new ExpandedRouteLeg("STAR", STAR, "", Leg.cfBuilder(Fix.builder().fixIdentifier("VAN").latLong(LatLong.of(0.0, 0.0)).build(), 10, 200.0).rnp(2.).build()),
+      STAR, new ExpandedRouteLeg("STAR", STAR, "", Leg.cfBuilder(Fix.builder().fixIdentifier("VAN").latLong(LatLong.of(0.0, 0.0)).build(), 10, Course.ofDegrees(200.0)).rnp(2.).build()),
       APPROACH, new ExpandedRouteLeg("APCH", APPROACH, "", Leg.tfBuilder(Fix.builder().fixIdentifier("VAN").latLong(LatLong.of(0.0, 0.0)).build(), 10).rnp(3.).build()),
       AIRWAY, new ExpandedRouteLeg("AWY", AIRWAY, "", Leg.tfBuilder(Fix.builder().fixIdentifier("VAN").latLong(LatLong.of(0.0, 0.0)).build(), 10).rnp(4.).build()),
       FIX, new ExpandedRouteLeg("DIR", FIX, "", Leg.tfBuilder(Fix.builder().fixIdentifier("VAN").latLong(LatLong.of(0.0, 0.0)).build(), 10).rnp(5.).build())
@@ -93,7 +94,16 @@ class SequentialLegCollapserTest {
 
   @Test
   void testCFCollapse() {
-    assertEquals(100.0, COLLAPSER.apply(List.of(CF, legsByType.get(APPROACH))).get(0).outboundMagneticCourse().get());
+    assertEquals(100.0, COLLAPSER.apply(List.of(CF, legsByType.get(APPROACH))).get(0).outboundCourse().map(Course::inDegrees).get());
+  }
+
+  @Test
+  void testCFCollapsePreservesTheCourse() {
+    Fix fix = Fix.builder().fixIdentifier("VAN").latLong(LatLong.of(0.0, 0.0)).build();
+    Course course = Course.ofDegrees(112.);
+    ExpandedRouteLeg cf = new ExpandedRouteLeg("STAR", STAR, "", Leg.cfBuilder(fix, 10, course).build());
+
+    assertEquals(course, COLLAPSER.apply(List.of(cf, legsByType.get(APPROACH))).get(0).outboundCourse().orElseThrow());
   }
 
   @Test

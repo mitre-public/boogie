@@ -2,6 +2,13 @@ package org.mitre.boogie.xml.assemble;
 
 import static java.util.Objects.requireNonNull;
 
+import org.mitre.boogie.xml.util.MagneticVariationConverter;
+import org.mitre.boogie.xml.util.MagVar;
+import org.mitre.tdp.boogie.MagneticVariation;
+import java.util.Optional;
+import org.slf4j.LoggerFactory;
+import org.slf4j.Logger;
+import org.mitre.tdp.boogie.util.SkipOnFailure;
 import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -15,6 +22,7 @@ import org.mitre.boogie.xml.model.ArincProcedure;
 import org.mitre.boogie.xml.model.ArincProcedureLeg;
 import org.mitre.boogie.xml.model.ArincTransition;
 import org.mitre.boogie.xml.model.fields.ArincPortInfo;
+import org.mitre.boogie.xml.util.MagneticVariationResolver;
 
 /**
  * Assembler class for converting {@link ArincProcedure} records from a single {@link ArincAirport} into a client-defined
@@ -43,6 +51,8 @@ public interface ProcedureAssembler<P> {
 
   final class Standard<P, T, L, F> implements ProcedureAssembler<P> {
 
+    private static final Logger LOG = LoggerFactory.getLogger(ProcedureAssembler.class);
+
     private final ProcedureAssemblyStrategy<P, T, L, F> strategy;
     private final XmlFixDatabase<F> xmlFixDatabase;
 
@@ -61,30 +71,41 @@ public interface ProcedureAssembler<P> {
       String airportIdentifier = portInfo.pointInfo().identifier();
 
       return portInfo.procedures().orElse(List.of()).stream()
-          .map(proc -> assembleOne(proc, airportIdentifier));
+          .flatMap(SkipOnFailure.of(LOG, "procedure", proc -> proc.identifier() + " at " + airportIdentifier,
+              proc -> assembleOne(proc, airportIdentifier, portInfo)));
     }
 
-    private P assembleOne(ArincProcedure procedure, String airportIdentifier) {
+    private P assembleOne(ArincProcedure procedure, String airportIdentifier, ArincPortInfo portInfo) {
       List<T> transitions = procedure.transitions().stream()
-          .map(transition -> convertTransition(procedure, transition))
+          .map(transition -> convertTransition(procedure, transition, portInfo))
           .collect(Collectors.toList());
 
       return strategy.convertProcedure(procedure, airportIdentifier, transitions);
     }
 
-    private T convertTransition(ArincProcedure procedure, ArincTransition transition) {
+    private T convertTransition(ArincProcedure procedure, ArincTransition transition, ArincPortInfo portInfo) {
       List<L> legs = transition.legs().stream()
-          .map(this::convertLeg)
+          .map(leg -> convertLeg(procedure, leg, portInfo))
           .collect(Collectors.toList());
 
       return strategy.convertTransition(procedure, transition, legs);
     }
 
-    private L convertLeg(ArincProcedureLeg leg) {
+    private L convertLeg(ArincProcedure procedure, ArincProcedureLeg leg, ArincPortInfo portInfo) {
       F associatedFix = leg.fixRef().flatMap(xmlFixDatabase::fix).orElse(null);
       F recommendedNavaid = leg.recNavaidRef().flatMap(xmlFixDatabase::fix).orElse(null);
       F centerFix = leg.centerFixRef().flatMap(xmlFixDatabase::fix).orElse(null);
-      return strategy.convertLeg(leg, associatedFix, recommendedNavaid, centerFix);
+      return strategy.convertLeg(leg, associatedFix, recommendedNavaid, centerFix, portInfo, designVariation(procedure, leg).orElse(null),
+          MagneticVariationResolver.INSTANCE.apply(portInfo.pointInfo(), portInfo.recordInfo().cycleDate()));
+    }
+
+    /** The leg's procedure design variation, else the procedure's; TRUE converts to zero. */
+    private static Optional<MagneticVariation> designVariation(ArincProcedure procedure, ArincProcedureLeg leg) {
+      return leg.procedureDesignMagVarDirection()
+          .flatMap(direction -> leg.procedureDesignMagVarValue().map(value -> MagVar.from(direction, value)))
+          .or(() -> procedure.procedureDesignMagVarEwt()
+              .flatMap(direction -> procedure.procedureDesignMagVarValue().map(value -> MagVar.from(direction, value.doubleValue()))))
+          .flatMap(MagneticVariationConverter.INSTANCE);
     }
   }
 }

@@ -4,7 +4,6 @@ import static java.util.Objects.requireNonNull;
 import static java.util.Optional.ofNullable;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -82,6 +81,22 @@ public interface Transition {
    */
   List<? extends Leg> legs();
 
+  /**
+   * The minimum sector altitudes referenced by this transition.
+   */
+  Optional<Msa> msa();
+
+  /**
+   * The terminal arrival area referenced by this transition.
+   */
+  Optional<Taa> taa();
+
+  /**
+   * The authorized levels of service of a final approach transition. Empty for every other transition, and for a final approach
+   * whose source doesn't provide them. When an approach has one final per aircraft category, each final carries its own.
+   */
+  Optional<LevelsOfService> levelsOfService();
+
   void accept(Visitor visitor);
 
   /**
@@ -105,6 +120,12 @@ public interface Transition {
 
     private final Set<CategoryOrType> categoryOrTypes;
 
+    private final Msa msa;
+
+    private final Taa taa;
+
+    private final LevelsOfService levelsOfService;
+
     private int hashCode;
 
     private Standard(Builder builder) {
@@ -112,6 +133,9 @@ public interface Transition {
       this.transitionType = requireNonNull(builder.transitionType);
       this.legs = builder.legs;
       this.categoryOrTypes = builder.categoryOrTypes;
+      this.msa = builder.msa;
+      this.taa = builder.taa;
+      this.levelsOfService = builder.levelsOfService;
     }
 
     @Override
@@ -134,11 +158,30 @@ public interface Transition {
       return categoryOrTypes;
     }
 
+    @Override
+    public Optional<Msa> msa() {
+      return ofNullable(msa);
+    }
+
+    @Override
+    public Optional<Taa> taa() {
+      return ofNullable(taa);
+    }
+
+    @Override
+    public Optional<LevelsOfService> levelsOfService() {
+      return ofNullable(levelsOfService);
+    }
+
     public Builder toBuilder() {
       return new Builder()
           .transitionIdentifier(transitionIdentifier)
           .transitionType(transitionType)
-          .legs(legs);
+          .legs(legs)
+          .categoryOrTypes(categoryOrTypes)
+          .msa(msa)
+          .taa(taa)
+          .levelsOfService(levelsOfService);
     }
 
     @Override
@@ -158,7 +201,10 @@ public interface Transition {
       return Objects.equals(transitionIdentifier, standard.transitionIdentifier)
           && transitionType == standard.transitionType
           && Objects.equals(legs, standard.legs)
-          && Objects.equals(categoryOrTypes, standard.categoryOrTypes);
+          && Objects.equals(categoryOrTypes, standard.categoryOrTypes)
+          && Objects.equals(msa, standard.msa)
+          && Objects.equals(taa, standard.taa)
+          && Objects.equals(levelsOfService, standard.levelsOfService);
     }
 
     @Override
@@ -170,7 +216,7 @@ public interface Transition {
     }
 
     private int computeHashCode() {
-      return Objects.hash(transitionIdentifier, transitionType, legs, categoryOrTypes);
+      return Objects.hash(transitionIdentifier, transitionType, legs, categoryOrTypes, msa, taa, levelsOfService);
     }
 
     @Override
@@ -180,6 +226,9 @@ public interface Transition {
           ", transitionType=" + transitionType +
           ", legs=" + legs +
           ", categoryOrTypes=" + categoryOrTypes +
+          ", msa=" + msa +
+          ", taa=" + taa +
+          ", levelsOfService=" + levelsOfService +
           '}';
     }
 
@@ -191,7 +240,13 @@ public interface Transition {
 
       private List<Leg> legs = new ArrayList<>();
 
-      private Set<CategoryOrType> categoryOrTypes = new HashSet<>();
+      private Set<CategoryOrType> categoryOrTypes = Set.of();
+
+      private Msa msa;
+
+      private Taa taa;
+
+      private LevelsOfService levelsOfService;
 
       private Builder() {
       }
@@ -223,12 +278,31 @@ public interface Transition {
       }
 
       /**
-       * Override the current list of types
-       * @param categoryOrTypes the list for this transition
+       * Override the current set of types. The transition keeps an immutable copy, which costs nothing when the given set is
+       * already an immutable {@link Set#of} set.
+       * @param categoryOrTypes the set for this transition
        * @return this builder
        */
       public Builder categoryOrTypes(Set<? extends CategoryOrType> categoryOrTypes) {
-        this.categoryOrTypes = new HashSet<>(categoryOrTypes);
+        this.categoryOrTypes = Set.copyOf(categoryOrTypes);
+        return this;
+      }
+
+      public Builder msa(Msa msa) {
+        this.msa = msa;
+        return this;
+      }
+
+      public Builder taa(Taa taa) {
+        this.taa = taa;
+        return this;
+      }
+
+      /**
+       * The final approach's levels of service; {@code null} for none.
+       */
+      public Builder levelsOfService(LevelsOfService levelsOfService) {
+        this.levelsOfService = levelsOfService;
         return this;
       }
 
@@ -273,6 +347,21 @@ public interface Transition {
     @Override
     public Set<CategoryOrType> categoryOrTypes() {
       return delegate.categoryOrTypes();
+    }
+
+    @Override
+    public Optional<Msa> msa() {
+      return delegate.msa();
+    }
+
+    @Override
+    public Optional<Taa> taa() {
+      return delegate.taa();
+    }
+
+    @Override
+    public Optional<LevelsOfService> levelsOfService() {
+      return delegate.levelsOfService();
     }
 
     @Override

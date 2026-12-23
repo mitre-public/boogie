@@ -11,13 +11,18 @@ import org.mitre.boogie.xml.model.ArincLocalizerGlideSlope;
 import org.mitre.boogie.xml.model.ArincRunway;
 import org.mitre.boogie.xml.model.fields.ArincPointInfo;
 import org.mitre.boogie.xml.model.fields.ArincPortInfo;
+import org.mitre.boogie.xml.model.fields.MagneticTrueIndicator;
 import org.mitre.boogie.xml.util.MagneticVariationResolver;
-import org.mitre.caasd.commons.Course;
 import org.mitre.caasd.commons.Distance;
 import org.mitre.tdp.boogie.Airport;
+import org.mitre.caasd.commons.Course;
+import org.mitre.tdp.boogie.Declinations;
+import org.mitre.tdp.boogie.CourseReference;
 import org.mitre.tdp.boogie.Helipad;
 import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.Runway;
+import org.mitre.tdp.boogie.arinc.model.ArincCourse;
+import org.mitre.tdp.boogie.util.TrueCourses;
 
 /**
  * Strategy class for generating user-defined records from XML airport information. Used with {@link AirportAssembler}.
@@ -66,7 +71,8 @@ public interface AirportAssemblyStrategy<A, R, H> {
       return Airport.builder()
           .airportIdentifier(point.identifier())
           .latLong(point.latLong())
-          .magneticVariation(magneticVariation(portInfo))
+          .magneticVariation(magneticVariation(portInfo).orElse(null))
+          .courseReference(portInfo.magneticTrueIndicator().flatMap(MagneticTrueIndicator::courseReference).orElse(null))
           .runways(convertedRunways)
           .helipads(convertedHelipads)
           .build();
@@ -74,22 +80,17 @@ public interface AirportAssemblyStrategy<A, R, H> {
 
     @Override
     public Runway convertRunway(ArincAirport airport, ArincRunway origin, ArincRunway reciprocal, ArincLocalizerGlideSlope ilsGls1, ArincLocalizerGlideSlope ilsGls2) {
-      MagneticVariation magneticVariation = magneticVariation(airport.portInfo());
-
-      Optional<Course> trueCourse = origin.runwayTrueBearing()
-          .map(Course::ofDegrees)
-          .or(() -> origin.runwayBearing().flatMap(bearing ->
-              origin.runwayBearingIsTrueBearing()
-                  .filter(Boolean::booleanValue)
-                  .map(t -> Course.ofDegrees(bearing))
-                  .or(() -> Optional.of(Course.ofDegrees(magneticVariation.magneticToTrue(bearing))))))
+      // A magnetic bearing uses the port's variation, else the approximate model at the runway end.
+      Optional<Course> course = referencedRunwayBearing(origin, airport.portInfo())
+          .map(bearing -> bearing.toTrue(magneticVariation(airport.portInfo()).orElseGet(() -> MagneticVariation.ofDegrees(
+              Declinations.approx(origin.pointInfo().latLong().latitude(), origin.pointInfo().latLong().longitude())))))
           .or(() -> ofNullable(reciprocal).map(r -> courseBetween(origin, r)));
 
       return Runway.builder()
           .runwayIdentifier(origin.pointInfo().identifier())
           .origin(origin.pointInfo().latLong())
           .length(origin.runwayLength().map(Long::doubleValue).map(Distance::ofFeet).orElse(null))
-          .course(trueCourse.orElse(null))
+          .course(course.orElse(null))
           .build();
     }
 
@@ -102,11 +103,21 @@ public interface AirportAssemblyStrategy<A, R, H> {
     }
 
     private Course courseBetween(ArincRunway origin, ArincRunway reciprocal) {
-      return origin.pointInfo().latLong().courseTo(reciprocal.pointInfo().latLong());
+      return TrueCourses.ofDegrees(origin.pointInfo().latLong().courseInDegrees(reciprocal.pointInfo().latLong()));
     }
 
-    private MagneticVariation magneticVariation(ArincPortInfo portInfo) {
-      return MagneticVariationResolver.INSTANCE.apply(portInfo.pointInfo(), portInfo.recordInfo().cycleDate());
+    /** The published runway bearing, preferring a published true bearing. */
+    private Optional<ArincCourse> referencedRunwayBearing(ArincRunway runway, ArincPortInfo portInfo) {
+      CourseReference reference = runway.runwayBearingIsTrueBearing()
+          .map(CourseReferences::fromTrueFlag)
+          .orElseGet(() -> CourseReferences.forPort(portInfo));
+
+      return runway.runwayTrueBearing().map(ArincCourse::trueCourse)
+          .or(() -> runway.runwayBearing().map(bearing -> ArincCourse.of(bearing, reference)));
+    }
+
+    private Optional<MagneticVariation> magneticVariation(ArincPortInfo portInfo) {
+      return MagneticVariationResolver.INSTANCE.findVariation(portInfo.pointInfo(), portInfo.recordInfo().cycleDate());
     }
   }
 }

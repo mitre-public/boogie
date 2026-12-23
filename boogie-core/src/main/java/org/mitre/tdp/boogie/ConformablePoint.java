@@ -16,10 +16,7 @@ import org.mitre.caasd.commons.HasTime;
 public interface ConformablePoint extends HasPosition, HasTime, Comparable<ConformablePoint> {
 
   /**
-   * The true course of the aircraft - this is required instead of magnetic as for most
-   * users this is easier that deriving the magnetic bearing, at least in the context of
-   * the procedure and the package has the ability to re-derive the magnetic bearing per
-   * leg anyway.
+   * The true course of the aircraft. Leg courses in the Boogie model are true as well, so the two compare directly.
    */
   Optional<Double> trueCourse();
 

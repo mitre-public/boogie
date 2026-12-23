@@ -51,20 +51,20 @@ final class CifpXmlRoutes {
     publication.setAirways(airways);
 
     for (List<ArincProcedureLeg> legs : group(records.arincProcedureLegs(), leg -> new ProcedureKey(
-        leg.sectionCode().name(), leg.airportIdentifier(), leg.airportIcaoRegion(), leg.sidStarIdentifier(),
+        leg.sectionCode().name(), leg.airportHeliportIdentifier(), leg.airportIcaoRegion(), leg.sidStarApproachIdentifier(),
         leg.subSectionCode().orElseThrow())).values()) {
       ArincProcedureLeg first = legs.get(0);
-      Port port = refs.port(first.sectionCode().name(), first.airportIdentifier(), first.airportIcaoRegion());
+      Port port = refs.port(first.sectionCode().name(), first.airportHeliportIdentifier(), first.airportIcaoRegion());
       if (port == null) {
-        throw new IllegalArgumentException("Missing procedure port: " + first.airportIdentifier() + "/" + first.airportIcaoRegion());
+        throw new IllegalArgumentException("Missing procedure port: " + first.airportHeliportIdentifier() + "/" + first.airportIcaoRegion());
       }
       if (port.getTerminalProcedures() == null) {
         port.setTerminalProcedures(new TerminalProcedures());
       }
       Procedure procedure = procedure(first);
-      procedure.setIdentifier(first.sidStarIdentifier());
-      procedure.setReferenceId(CifpXmlReferences.id("procedure", first.sectionCode().name(), first.airportIdentifier(), first.airportIcaoRegion(),
-          first.subSectionCode().orElseThrow(), first.sidStarIdentifier()));
+      procedure.setIdentifier(first.sidStarApproachIdentifier());
+      procedure.setReferenceId(CifpXmlReferences.id("procedure", first.sectionCode().name(), first.airportHeliportIdentifier(), first.airportIcaoRegion(),
+          first.subSectionCode().orElseThrow(), first.sidStarApproachIdentifier()));
       procedure.setRecordType(recordType(first.recordType().name()));
       for (List<ArincProcedureLeg> transition : group(legs, CifpXmlRoutes::transitionKey).values()) {
         transition.sort(Comparator.comparingInt(ArincProcedureLeg::sequenceNumber)
@@ -104,7 +104,7 @@ final class CifpXmlRoutes {
     source.level().map(Enum::name).map(CifpXmlRoutes::level).ifPresent(target::setLevel);
     source.euIndicator().map(value -> value ? EuIndicator.RESTRICTION : EuIndicator.NO_RESTRICTION).ifPresent(target::setEuIndicator);
     source.routeDistance().map(BigDecimal::valueOf).ifPresent(target::setRouteDistanceFrom);
-    course(source.inboundMagneticCourse(), refs.airwayField(source, "inboundMagneticCourse")).ifPresent(target::setInboundCourse);
+    source.inboundCourse().map(CifpXmlRoutes::referencedCourse).ifPresent(target::setInboundCourse);
     course(source.outboundMagneticCourse(), refs.airwayField(source, "outboundMagneticCourse")).ifPresent(target::setOutboundCourse);
     source.theta().map(BigDecimal::valueOf).ifPresent(target::setTheta);
     source.rho().map(BigDecimal::valueOf).ifPresent(target::setRho);
@@ -280,18 +280,18 @@ final class CifpXmlRoutes {
     source.fixIdentifier().ifPresent(ident -> {
       target.setFixIdent(ident);
       target.setFixRef(refs.fix(source.fixSectionCode().map(Enum::name).orElse(""), source.fixSubSectionCode().orElse(""),
-          ident, source.fixIcaoRegion().orElse(""), source.airportIdentifier()));
+          ident, source.fixIcaoRegion().orElse(""), source.airportHeliportIdentifier()));
     });
     source.recommendedNavaidIdentifier().ifPresent(ident -> {
       target.setRecNavaidIdent(ident);
       target.setRecNavaidRef(refs.fix(source.recommendedNavaidSectionCode().map(Enum::name).orElse("D"),
           source.recommendedNavaidSubSectionCode().orElse(""), ident,
-          source.recommendedNavaidIcaoRegion().orElse(""), source.airportIdentifier()));
+          source.recommendedNavaidIcaoRegion().orElse(""), source.airportHeliportIdentifier()));
     });
     source.centerFixIdentifier().ifPresent(ident -> {
       target.setCenterFix(ident);
       target.setCenterFixRef(refs.fix(source.centerFixSectionCode().map(Enum::name).orElse(""),
-          source.centerFixSubSectionCode().orElse(""), ident, source.centerFixIcaoRegion().orElse(""), source.airportIdentifier()));
+          source.centerFixSubSectionCode().orElse(""), ident, source.centerFixIcaoRegion().orElse(""), source.airportHeliportIdentifier()));
     });
     source.arcRadius().map(CifpXmlRoutes::procedureDecimal).ifPresent(target::setArcRadius);
     source.theta().map(CifpXmlRoutes::procedureDecimal).ifPresent(target::setTheta);
@@ -400,8 +400,7 @@ final class CifpXmlRoutes {
     target.setFixRef(refs.fix(source.fixSectionCode().name(), source.fixSubsectionCode(), source.fixIdentifier(),
         source.fixIcaoRegion(), source.regionCode().orElse(null)));
     source.regionCode().ifPresent(ident -> target.setPortRef(refs.port(ident, source.icaoRegion().orElse(""))));
-    course(Optional.of(source.inboundHoldingCourse()), refs.holdingField(source, "inboundHoldingCourse"))
-        .ifPresent(target::setInboundHoldingCourse);
+    target.setInboundHoldingCourse(referencedCourse(source.inboundHoldingCourse()));
     switch (source.turnDirection().name()) {
       case "L" -> target.setTurnDirection(Turn.LEFT);
       case "R" -> target.setTurnDirection(Turn.RIGHT);
@@ -593,6 +592,13 @@ final class CifpXmlRoutes {
   private static BigDecimal procedureDecimal(Double value) {
     // The typed procedure model stores these fields as floats; avoid serializing their double widening artifacts.
     return new BigDecimal(Float.toString(value.floatValue()));
+  }
+
+  private static Course referencedCourse(org.mitre.tdp.boogie.arinc.model.ArincCourse source) {
+    Course target = new Course();
+    target.setCourseValue(BigDecimal.valueOf(source.degrees()));
+    target.setIsTrue(source.reference() == org.mitre.tdp.boogie.CourseReference.TRUE);
+    return target;
   }
 
   private static Course magneticCourse(Double value) {

@@ -1,5 +1,6 @@
 package org.mitre.tdp.boogie.arinc;
 
+import org.mitre.tdp.boogie.util.SkipOnFailure;
 import org.mitre.tdp.boogie.*;
 import org.mitre.tdp.boogie.arinc.assemble.*;
 import org.mitre.tdp.boogie.arinc.database.ArincDatabaseFactory;
@@ -137,7 +138,7 @@ public final class OneshotRecordParser<APT, RWY, FIX, LEG, TRS, AWY, PRC, AIR, A
         .addAirports(assembleAirports(arincTerminalAreaDatabase, convertedRecords.arincAirports()))
         .addFixes(assembleFixes(identityFixStrategy, convertedRecords.arincWaypoints(), convertedRecords.arincNdbNavaids(), convertedRecords.arincVhfNavaids()))
         .addAirways(assembleAirways(arincFixDatabase, identityFixStrategy, convertedRecords.arincAirwayLegs()))
-        .addProcedures(assembleProcedures(arincFixDatabase, arincTerminalAreaDatabase, identityFixStrategy, convertedRecords.arincProcedureLegs()))
+        .addProcedures(assembleProcedures(arincFixDatabase, arincTerminalAreaDatabase, identityFixStrategy, convertedRecords))
         .addFirUirs(assembleFirUirs(convertedRecords.arincFirUirLegs()))
         .addControlledAirspaces(assembleControlledAirspaces(arincFixDatabase, identityFixStrategy, convertedRecords.arincControlledAirspaceLegs()))
         .addRestrictiveAirspaces(assembleRestrictiveAirspaces(convertedRecords.arincRestrictiveAirspaceLegs()))
@@ -165,38 +166,39 @@ public final class OneshotRecordParser<APT, RWY, FIX, LEG, TRS, AWY, PRC, AIR, A
     return consumer.snapshot();
   }
 
-  private Collection<PRC> assembleProcedures(ArincFixDatabase arincFixDatabase, ArincTerminalAreaDatabase arincTerminalAreaDatabase, FixAssemblyStrategy<FIX> identityFixStrategy, Collection<ArincProcedureLeg> procedureLegs) {
+  private Collection<PRC> assembleProcedures(ArincFixDatabase arincFixDatabase, ArincTerminalAreaDatabase arincTerminalAreaDatabase, FixAssemblyStrategy<FIX> identityFixStrategy, ConvertedArincRecords records) {
     ProcedureAssembler<PRC> assembler = ProcedureAssembler.withStrategy(
         arincTerminalAreaDatabase,
         arincFixDatabase,
         identityFixStrategy,
-        procedureStrategy
+        procedureStrategy,
+        records.arincMsas(),
+        records.arincTaas()
     );
 
-    return assembler.assemble(procedureLegs).toList();
+    return assembler.assemble(records.arincProcedureLegs()).toList();
   }
 
-  private Collection<AWY> assembleAirways(ArincFixDatabase arincFixDatabase, FixAssemblyStrategy<FIX> identityFixStrategy,
-                                          Collection<ArincAirwayLeg> airwayLeg) {
+  private Collection<AWY> assembleAirways(ArincFixDatabase arincFixDatabase, FixAssemblyStrategy<FIX> identityFixStrategy, Collection<ArincAirwayLeg> airwayLeg) {
     AirwayAssembler<AWY> assembler = AirwayAssembler.usingStrategy(arincFixDatabase, identityFixStrategy, airwayStrategy);
     return assembler.assemble(airwayLeg).toList();
   }
 
-  private Collection<FIX> assembleFixes(FixAssemblyStrategy<FIX> identityFixStrategy, Collection<ArincWaypoint> waypoints,
-      Collection<ArincNdbNavaid> ndbs,
-      Collection<ArincVhfNavaid> vhfs) {
+  private Collection<FIX> assembleFixes(FixAssemblyStrategy<FIX> identityFixStrategy, Collection<ArincWaypoint> waypoints, Collection<ArincNdbNavaid> ndbs, Collection<ArincVhfNavaid> vhfs) {
 
     FixAssembler<FIX> assembler = FixAssembler.withStrategy(identityFixStrategy);
 
     return Stream.of(waypoints.stream(), ndbs.stream(), vhfs.stream())
         .flatMap(stream -> stream)
-        .map(assembler::assemble)
+        .flatMap(SkipOnFailure.of(LOG, "fix", Object::toString, assembler::assemble))
         .toList();
   }
 
   private Collection<APT> assembleAirports(ArincTerminalAreaDatabase arincTerminalAreaDatabase, Collection<ArincAirport> airports) {
     AirportAssembler<APT> assembler = AirportAssembler.usingStrategy(arincTerminalAreaDatabase, airportStrategy);
-    return airports.stream().map(assembler::assemble).toList();
+    return airports.stream()
+        .flatMap(SkipOnFailure.of(LOG, "airport", airport -> airport.airportIdentifier() + "/" + airport.airportIcaoRegion(), assembler::assemble))
+        .toList();
   }
 
   private Collection<AIR> assembleFirUirs(Collection<ArincFirUirLeg> legs) {
@@ -222,14 +224,16 @@ public final class OneshotRecordParser<APT, RWY, FIX, LEG, TRS, AWY, PRC, AIR, A
 
   private Collection<HPT> assembleHeliports(ArincTerminalAreaDatabase arincTerminalAreaDatabase, Collection<ArincHeliport> heliports) {
     HeliportAssembler<HPT> assembler = HeliportAssembler.usingStrategy(arincTerminalAreaDatabase, heliportStrategy);
-    return heliports.stream().map(assembler::assemble).toList();
+    return heliports.stream()
+        .flatMap(SkipOnFailure.of(LOG, "heliport", heliport -> heliport.heliportIdentifier() + "/" + heliport.heliportIcaoRegion(), assembler::assemble))
+        .toList();
   }
 
   public static final class Builder<APT, RWY, FIX, LEG, TRS, AWY, PRC, AIR, ASEQ, HLPD, HPT> {
 
     private final ArincVersion version;
 
-    private Predicate<ArincRecord> keepRecord = new IsThisAPrimaryRecord().or(new IsThisAHeader());
+    private Predicate<ArincRecord> keepRecord = record -> true;
 
     private AirportAssemblyStrategy<APT, RWY, HLPD> airportStrategy;
 
@@ -254,7 +258,8 @@ public final class OneshotRecordParser<APT, RWY, FIX, LEG, TRS, AWY, PRC, AIR, A
     /**
      * A predicate used to decide what records are kept for processing.
      * <p>
-     * The default implementation will keep all primary records and headers.
+     * The default keeps every record the version's specs parse. Each spec's discriminators already decide which records it
+     * accepts, including whether it takes primary or continuation records, so no further filter is needed.
      * @param keepRecord the predicate
      * @return this builder.
      */

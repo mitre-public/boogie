@@ -2,6 +2,9 @@ package org.mitre.boogie.xml.assemble;
 
 import static java.util.Objects.requireNonNull;
 
+import org.slf4j.LoggerFactory;
+import org.slf4j.Logger;
+import org.mitre.tdp.boogie.util.SkipOnFailure;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -41,6 +44,8 @@ public interface AirportAssembler<A> {
 
   final class Standard<A, R, H> implements AirportAssembler<A> {
 
+    private static final Logger LOG = LoggerFactory.getLogger(AirportAssembler.class);
+
     private static final ReciprocalRunwayIdentifier RECIPROCAL_ID = ReciprocalRunwayIdentifier.INSTANCE;
 
     private final AirportAssemblyStrategy<A, R, H> strategy;
@@ -52,7 +57,7 @@ public interface AirportAssembler<A> {
     @Override
     public Collection<A> assemble(ArincRecords records) {
       return records.airports().stream()
-          .map(this::assembleOne)
+          .flatMap(SkipOnFailure.of(LOG, "airport", airport -> airport.portInfo().pointInfo().identifier(), this::assembleOne))
           .toList();
     }
 

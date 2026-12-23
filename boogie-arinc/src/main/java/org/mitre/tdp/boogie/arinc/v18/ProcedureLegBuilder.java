@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.Optional;
 import java.util.function.Function;
 
+import org.mitre.tdp.boogie.arinc.model.ArincCourse;
 import org.mitre.tdp.boogie.arinc.ArincRecord;
 import org.mitre.tdp.boogie.arinc.model.ArincProcedureLeg;
 import org.mitre.tdp.boogie.arinc.v18.field.CustomerAreaCode;
@@ -34,7 +35,7 @@ public final class ProcedureLegBuilder implements Function<ArincRecord, ArincPro
     Optional<Double> arcRadius = arincRecord.optionalField("arcRadius");
     Optional<Double> theta = arincRecord.optionalField("theta");
     Optional<Double> rho = arincRecord.optionalField("rho");
-    Optional<Double> outboundMagneticCourse = arincRecord.optionalField("outboundMagneticCourse");
+    Optional<ArincCourse> outboundCourse = ArincCourse.parse(arincRecord, "outboundMagneticCourse");
     Optional<String> routeHoldDistanceTime = arincRecord.optionalField("routeHoldDistanceTime");
 
     RouteHoldDistanceTime routeHoldDistanceTimeConverter = new RouteHoldDistanceTime();
@@ -47,6 +48,7 @@ public final class ProcedureLegBuilder implements Function<ArincRecord, ArincPro
     Optional<Double> transitionAltitude = arincRecord.optionalField("transitionAltitude");
     Optional<Integer> speedLimit = arincRecord.optionalField("speedLimit");
     Optional<Double> verticalAngle = arincRecord.optionalField("verticalAngle");
+    Optional<String> centerFixMultipleCode = arincRecord.optionalField("multipleCodeOrTaaSectorIdentifier");
     Optional<String> centerFixIdentifier = arincRecord.optionalField("centerFixIdentifier");
     Optional<String> centerFixIcaoRegion = arincRecord.optionalField("centerFixIcaoRegion");
     Optional<SectionCode> centerFixSectionCode = arincRecord.optionalField("centerFixSectionCode");
@@ -83,7 +85,7 @@ public final class ProcedureLegBuilder implements Function<ArincRecord, ArincPro
         .arcRadius(arcRadius.orElse(null))
         .theta(theta.orElse(null))
         .rho(rho.orElse(null))
-        .outboundMagneticCourse(outboundMagneticCourse.orElse(null))
+        .outboundCourse(outboundCourse.orElse(null))
         .routeHoldDistanceTime(routeHoldDistanceTime.orElse(null))
         .holdTime(holdTime.orElse(null))
         .routeDistance(routeDistance.orElse(null))
@@ -94,6 +96,7 @@ public final class ProcedureLegBuilder implements Function<ArincRecord, ArincPro
         .speedLimit(speedLimit.orElse(null))
         .verticalAngle(verticalAngle.orElse(null))
         .centerFixIdentifier(centerFixIdentifier.orElse(null))
+        .centerFixMultipleCode(centerFixMultipleCode.orElse(null))
         .centerFixIcaoRegion(centerFixIcaoRegion.orElse(null))
         .centerFixSectionCode(centerFixSectionCode.orElse(null))
         .centerFixSubSectionCode(centerFixSubSectionCode.orElse(null))

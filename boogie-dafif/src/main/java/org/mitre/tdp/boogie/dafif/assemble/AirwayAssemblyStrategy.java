@@ -1,7 +1,10 @@
 package org.mitre.tdp.boogie.dafif.assemble;
 
-import java.util.List;
+import org.mitre.tdp.boogie.util.UnresolvedCourseException;
+import org.mitre.tdp.boogie.util.TrueCourses;
+import org.mitre.caasd.commons.Course;
 import java.util.Optional;
+import java.util.List;
 import javax.annotation.Nullable;
 
 import org.mitre.tdp.boogie.Airway;
@@ -89,13 +92,25 @@ public interface AirwayAssemblyStrategy<A, F, L> {
     public Leg convertLeg(DafifAirTrafficSegment segment, @Nullable Fix fromFix, @Nullable Fix associatedFix) {
       return Leg.builder(PathTerminator.TF, segment.atsRouteSequenceNumber())
           .associatedFix(associatedFix)
-          .outboundMagneticCourse(segment.atsRouteOutboundMagneticCourse()
-              .flatMap(course -> DafifCourses.magnetic(course, Optional.ofNullable(fromFix).flatMap(Fix::magneticVariation).orElse(null)))
+          // The inbound course is flown into the associated fix and the outbound course away from the from fix.
+          .inboundCourse(segment.atsRouteInboundMagneticCourse().flatMap(DafifCourses::parse)
+              .map(course -> toTrue(segment, course, associatedFix, "associated fix"))
+              .orElse(null))
+          .outboundCourse(segment.atsRouteOutboundMagneticCourse().flatMap(DafifCourses::parse)
+              .map(course -> toTrue(segment, course, fromFix, "from fix"))
               .orElse(null))
           .routeDistance(segment.atsRouteDistance().orElse(null))
           .rnp(segment.requiredNavPerformance().map(DafifRnp::nauticalMiles).map(Number::doubleValue).orElse(null))
           .build();
     }
 
+    private static Course toTrue(DafifAirTrafficSegment segment, DafifCourses.Published course, @Nullable Fix fix, String role) {
+      if (course.isTrue()) {
+        return TrueCourses.ofDegrees(course.degrees());
+      }
+      return course.toTrue(Optional.ofNullable(fix).flatMap(Fix::magneticVariation).orElseThrow(() -> new UnresolvedCourseException(
+          String.format("No magnetic variation for airway %s leg %d: its %s did not resolve.", segment.atsIdentifier(),
+              segment.atsRouteSequenceNumber(), role))));
+    }
   }
 }

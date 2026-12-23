@@ -19,6 +19,7 @@ import org.mitre.tdp.boogie.PathTerminator;
 import org.mitre.tdp.boogie.conformance.alg.assign.FlyableLeg;
 import org.mitre.tdp.boogie.conformance.alg.assign.Route;
 import org.mitre.tdp.boogie.conformance.alg.assign.score.MissingRequiredFieldException;
+import org.mitre.tdp.boogie.util.TrueCourses;
 
 class TestCfFeatureExtractor {
 
@@ -26,7 +27,8 @@ class TestCfFeatureExtractor {
   void testFailOnMissingOutboundMagneticCourse() {
     Leg VI = VI();
     Leg CF = CF();
-    when(CF.outboundMagneticCourse()).thenReturn(empty());
+    when(CF.outboundCourse()).thenReturn(empty());
+    when(CF.outboundCourse()).thenReturn(empty());
 
     FlyableLeg flyableLeg = new FlyableLeg(VI, CF, null, dummyRoute());
 
@@ -65,8 +67,9 @@ class TestCfFeatureExtractor {
     when(CF.associatedFix()).thenReturn((Optional) Optional.of(navaid));
     when(CF.pathTerminator()).thenReturn(PathTerminator.CF);
     when(CF.recommendedNavaid()).thenReturn((Optional) Optional.of(navaid));
-    when(CF.outboundMagneticCourse()).thenReturn(Optional.of(199.4));
-    when(CF.theta()).thenReturn(Optional.of(13.7));
+    when(CF.outboundCourse()).thenReturn(Optional.of(TrueCourses.fromMagnetic(199.4, MagneticVariation.ofDegrees(13.))));
+    when(CF.outboundCourse()).thenReturn(Optional.of(TrueCourses.fromMagnetic(199.4, MagneticVariation.ofDegrees(13.))));
+    when(CF.theta()).thenReturn(Optional.of(TrueCourses.fromMagnetic(13.7, MagneticVariation.ofDegrees(13.))));
     when(CF.rho()).thenReturn(Optional.of(137.2));
     when(CF.routeDistance()).thenReturn(Optional.of(2.7));
 

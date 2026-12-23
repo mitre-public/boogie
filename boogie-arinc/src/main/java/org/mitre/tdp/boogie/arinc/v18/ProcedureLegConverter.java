@@ -20,12 +20,19 @@ public final class ProcedureLegConverter implements Function<ArincRecord, Option
 
   @Override
   public Optional<ArincProcedureLeg> apply(ArincRecord arincRecord) {
+    return builder(arincRecord).map(ArincProcedureLeg.Builder::build);
+  }
+
+  /**
+   * The leg's builder, left open so its continuations can be joined before it is built.
+   */
+  public Optional<ArincProcedureLeg.Builder> builder(ArincRecord arincRecord) {
     requireNonNull(arincRecord, "Input ArincRecord cannot be null.");
 
     if (isInvalidRecord.test(arincRecord)) {
       return Optional.empty();
     }
 
-    return Optional.of(ProcedureLegBuilder.INSTANCE.apply(arincRecord).build());
+    return Optional.of(ProcedureLegBuilder.INSTANCE.apply(arincRecord));
   }
 }

@@ -12,6 +12,8 @@ import org.mitre.tdp.boogie.MagneticVariation;
 import org.junit.jupiter.api.Test;
 import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
+import org.mitre.tdp.boogie.util.UnresolvedCourseException;
+import org.mitre.boogie.xml.model.fields.ArincPortInfo;
 import org.mitre.tdp.boogie.PathTerminator;
 import org.mitre.tdp.boogie.Procedure;
 import org.mitre.tdp.boogie.ProcedureType;
@@ -21,6 +23,7 @@ import org.mitre.tdp.boogie.TransitionType;
 import org.mitre.boogie.xml.model.ArincProcedure;
 import org.mitre.boogie.xml.model.ArincProcedureLeg;
 import org.mitre.boogie.xml.model.ArincTransition;
+import org.mitre.tdp.boogie.util.TrueCourses;
 
 class ProcedureAssemblyStrategyTest {
 
@@ -165,7 +168,7 @@ class ProcedureAssemblyStrategyTest {
     Fix recNavaid = testFix("DTW");
     Fix centerFix = testFix("CENTER");
 
-    Leg result = STRATEGY.convertLeg(leg, associatedFix, recNavaid, centerFix);
+    Leg result = convert(leg, associatedFix, recNavaid, centerFix);
 
     assertAll(
         () -> assertEquals(PathTerminator.TF, result.pathTerminator()),
@@ -173,8 +176,8 @@ class ProcedureAssemblyStrategyTest {
         () -> assertEquals("JMACK", result.associatedFix().orElseThrow().fixIdentifier()),
         () -> assertEquals("DTW", result.recommendedNavaid().orElseThrow().fixIdentifier()),
         () -> assertEquals("CENTER", result.centerFix().orElseThrow().fixIdentifier()),
-        () -> assertEquals(90.5, result.outboundMagneticCourse().orElseThrow(), 0.01),
-        () -> assertEquals(45.0, result.theta().orElseThrow(), 0.01),
+        () -> assertEquals(TrueCourses.fromMagnetic(90.5, recNavaid.magneticVariation().orElseThrow()), result.outboundCourse().orElseThrow()),
+        () -> assertEquals(TrueCourses.fromMagnetic(45.0, recNavaid.magneticVariation().orElseThrow()), result.theta().orElseThrow()),
         () -> assertEquals(10.0, result.rho().orElseThrow(), 0.01),
         () -> assertEquals(2.0, result.rnp().orElseThrow(), 0.01),
         () -> assertEquals(25.0, result.routeDistance().orElseThrow(), 0.01),
@@ -191,7 +194,7 @@ class ProcedureAssemblyStrategyTest {
         .pathAndTermination("IF")
         .build();
 
-    Leg result = STRATEGY.convertLeg(leg, null, null, null);
+    Leg result = convert(leg, null, null, null);
 
     assertAll(
         () -> assertEquals(PathTerminator.IF, result.pathTerminator()),
@@ -205,21 +208,37 @@ class ProcedureAssemblyStrategyTest {
   }
 
   @Test
+  void convertLeg_preservesTrueCourseReference() {
+    ArincProcedureLeg leg = ArincProcedureLeg.builder()
+        .sequenceNumber(20)
+        .pathAndTermination("CA")
+        .courseValue(125.)
+        .courseIsTrue(true)
+        .build();
+
+    Leg result = convert(leg, null, null, null);
+
+    assertAll(
+        () -> assertEquals(125., result.outboundCourse().orElseThrow().inDegrees(), 1e-9)
+    );
+  }
+
+  @Test
   void convertLeg_unknownPathTerminator_defaultsToTF() {
     ArincProcedureLeg leg = ArincProcedureLeg.builder()
         .sequenceNumber(30)
         .pathAndTermination("ZZ")
         .build();
 
-    Leg result = STRATEGY.convertLeg(leg, null, null, null);
+    Leg result = convert(leg, null, null, null);
 
     assertEquals(PathTerminator.TF, result.pathTerminator());
   }
   @Test
   void preservesRfRadiusAndTimedHold() {
-    Leg rf = STRATEGY.convertLeg(ArincProcedureLeg.builder().sequenceNumber(10)
+    Leg rf = convert(ArincProcedureLeg.builder().sequenceNumber(10)
         .pathAndTermination("RF").arcRadius(2.75).build(), null, null, null);
-    Leg hold = STRATEGY.convertLeg(ArincProcedureLeg.builder().sequenceNumber(20)
+    Leg hold = convert(ArincProcedureLeg.builder().sequenceNumber(20)
         .pathAndTermination("HM").holdTime("PT1M30S").build(), null, null, null);
     assertEquals(2.75, rf.arcRadius().orElseThrow());
     assertEquals(Duration.ofSeconds(90), hold.holdTime().orElseThrow());
@@ -228,7 +247,7 @@ class ProcedureAssemblyStrategyTest {
 
   @Test
   void flightPlanningDistanceDoesNotBecomeTerminationDistance() {
-    Leg result = STRATEGY.convertLeg(ArincProcedureLeg.builder().sequenceNumber(10)
+    Leg result = convert(ArincProcedureLeg.builder().sequenceNumber(10)
         .pathAndTermination("CD").legDistance(12.0).build(), null, null, null);
     assertTrue(result.routeDistance().isEmpty());
   }
@@ -253,21 +272,61 @@ class ProcedureAssemblyStrategyTest {
           builder.speedLimitAtOrBelow(250L).altitudeConstraintAtOrBelow(250);
         }
       }
-      Leg result = STRATEGY.convertLeg(builder.build(), null, null, null);
+      Leg result = convert(builder.build(), null, null, null);
       assertEquals(expected, result.speedConstraint());
       assertEquals(expected, result.altitudeConstraint());
     }
   }
 
   @Test
-  void trueCourseUsesNavaidVariationBeforeFixVariation() {
+  void preservesTrueCourseWithOrWithoutFixAndNavaidVariations() {
     Fix fix = Fix.builder().fixIdentifier("FIX").latLong(testFix("FIX").latLong()).magneticVariation(MagneticVariation.ofDegrees(-5)).build();
     Fix nav = Fix.builder().fixIdentifier("NAV").latLong(testFix("NAV").latLong()).magneticVariation(MagneticVariation.ofDegrees(10)).build();
     var source = ArincProcedureLeg.builder().sequenceNumber(10).pathAndTermination("CF")
         .courseValue(5.0).courseIsTrue(true).build();
-    assertEquals(355.0, STRATEGY.convertLeg(source, fix, nav, null).outboundMagneticCourse().orElseThrow());
-    assertEquals(10.0, STRATEGY.convertLeg(source, fix, null, null).outboundMagneticCourse().orElseThrow());
-    assertTrue(STRATEGY.convertLeg(source, null, null, null).outboundMagneticCourse().isEmpty());
+    assertEquals(5.0, convert(source, fix, nav, null).outboundCourse().orElseThrow().inDegrees(), 1e-9);
+    assertEquals(5.0, convert(source, fix, null, null).outboundCourse().orElseThrow().inDegrees(), 1e-9);
+    assertEquals(5.0, convert(source, null, null, null).outboundCourse().orElseThrow().inDegrees(), 1e-9);
+  }
+
+  @Test
+  void magneticCourseVariationPrefersDesignThenNavaidThenAirportThenFix() {
+    Fix fix = Fix.builder().fixIdentifier("FIX").latLong(FIX_POSITION).magneticVariation(MagneticVariation.ofDegrees(-4)).build();
+    Fix nav = Fix.builder().fixIdentifier("NAV").latLong(FIX_POSITION).magneticVariation(MagneticVariation.ofDegrees(-3)).build();
+    var source = ArincProcedureLeg.builder().sequenceNumber(10).pathAndTermination("CF").courseValue(100.0).build();
+    MagneticVariation design = MagneticVariation.ofDegrees(-1);
+    MagneticVariation airport = MagneticVariation.ofDegrees(-2);
+    assertAll(
+        () -> assertEquals(99.0, course(STRATEGY.convertLeg(source, fix, nav, null, PORT, design, airport)), 1e-9),
+        () -> assertEquals(97.0, course(STRATEGY.convertLeg(source, fix, nav, null, PORT, null, airport)), 1e-9),
+        () -> assertEquals(98.0, course(STRATEGY.convertLeg(source, fix, null, null, PORT, null, airport)), 1e-9),
+        () -> assertEquals(96.0, course(STRATEGY.convertLeg(source, fix, null, null, PORT, null, null)), 1e-9),
+        () -> assertThrows(UnresolvedCourseException.class, () -> STRATEGY.convertLeg(source, null, null, null, PORT, null, null))
+    );
+  }
+
+  @Test
+  void rfThetaIsTheInboundTangentialTrack() {
+    var rf = ArincProcedureLeg.builder().sequenceNumber(20).pathAndTermination("RF").theta(161.8).courseValue(342.9).build();
+    Leg result = STRATEGY.convertLeg(rf, null, null, null, PORT, null, MagneticVariation.ofDegrees(-13));
+    assertAll(
+        () -> assertEquals(148.8, result.inboundCourse().orElseThrow().inDegrees(), 1e-9),
+        () -> assertEquals(329.9, result.outboundCourse().orElseThrow().inDegrees(), 1e-9),
+        () -> assertTrue(result.theta().isEmpty())
+    );
+  }
+
+  private static final ArincPortInfo PORT = ArincPortInfo.builder()
+      .pointInfo(testPointInfo("KDTW", AIRPORT_POSITION))
+      .recordInfo(testRecordInfo())
+      .build();
+
+  private static Leg convert(ArincProcedureLeg leg, Fix associatedFix, Fix recommendedNavaid, Fix centerFix) {
+    return STRATEGY.convertLeg(leg, associatedFix, recommendedNavaid, centerFix, PORT, null, null);
+  }
+
+  private static double course(Leg leg) {
+    return leg.outboundCourse().orElseThrow().inDegrees();
   }
 
 }

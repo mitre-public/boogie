@@ -23,7 +23,7 @@ class FlatStationDeclinationConverterTest {
     sd.setStationDeclinationValue(BigDecimal.valueOf(3.5));
 
     MagneticVariation result = converter.apply(sd);
-    assertEquals(MagneticVariation.ofDegrees(3.5), result);
+    assertEquals(MagneticVariation.ofDegrees(-3.5), result);
   }
 
   @Test
@@ -33,7 +33,7 @@ class FlatStationDeclinationConverterTest {
     sd.setStationDeclinationValue(BigDecimal.valueOf(5.0));
 
     MagneticVariation result = converter.apply(sd);
-    assertEquals(MagneticVariation.ofDegrees(-5.0), result);
+    assertEquals(MagneticVariation.ofDegrees(5.0), result);
   }
 
   @Test

@@ -273,10 +273,13 @@ column definitions in the `DafifRecordSpec` implementations for the appropriate 
 5. **Fix references**: ATS segments with waypoint description codes `N` (NDB) or `V` (VOR) resolve their navaids through
    the waypoint table — the waypoint acts as a pointer to the navaid via `navaidIdentifier`, `navaidType`, `navaidCountryCode`,
    and `navaidKeyCode` fields.
-6. **Course values**: Some ATS outbound magnetic course values carry a `T` suffix indicating True course (e.g. `215.T`). The
-   assembler converts these using the departure fix's magnetic variation. Terminal true courses use the
-   available navaid, waypoint, or procedure variation. If the needed variation is missing, the core magnetic
-   course remains absent. Grid courses (`G`) also remain absent because the source does not identify a grid
+6. **Course values**: assembled courses are true north (see the boogie-core README); a course with a `T` suffix
+   (e.g. `215.T`) is already true. A magnetic terminal `MAG_CRS` converts with the first available of the parent's
+   `PROC_DSGN_MVAR`, the segment's `NAV1_MVAR` (the navaid's slave variation), the airport's variation, and `WPT_MVAR`.
+   `NAV1_BEAR` converts with `NAV1_MVAR`. On an RF leg `NAV1_BEAR` is the inbound tangential track, so it becomes
+   `Leg.inboundCourse()` rather than theta. ATS records carry no variation fields, so airway courses use the from
+   fix's variation for the outbound course and the to fix's for the inbound. A procedure or airway whose magnetic course
+   has no variation is logged and skipped. Grid courses (`G`) remain absent because the source does not identify a grid
    reference; the original course strings remain available in the DAFIF models.
 7. **RNP encoding**: DAFIF encodes a mantissa and exponent (`100` = 10 NM; `031` = 0.3 NM).
    Assembled legs use nautical miles.

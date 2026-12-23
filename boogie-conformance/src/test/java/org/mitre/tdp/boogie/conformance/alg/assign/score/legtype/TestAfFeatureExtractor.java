@@ -18,11 +18,13 @@ import org.mitre.tdp.boogie.Fix;
 import org.mitre.tdp.boogie.Leg;
 import org.mitre.tdp.boogie.MagneticVariation;
 import org.mitre.tdp.boogie.PathTerminator;
+import org.mitre.caasd.commons.Course;
 import org.mitre.tdp.boogie.TurnDirection;
 import org.mitre.tdp.boogie.conformance.alg.assign.FlyableLeg;
 import org.mitre.tdp.boogie.conformance.alg.assign.Route;
 import org.mitre.tdp.boogie.conformance.alg.assign.score.MissingRequiredFieldException;
 import org.mitre.tdp.boogie.viterbi.ViterbiFeatureVector;
+import org.mitre.tdp.boogie.util.TrueCourses;
 
 class TestAfFeatureExtractor {
 
@@ -52,7 +54,8 @@ class TestAfFeatureExtractor {
   void testFailOnMissingOutboundCourse() {
     Leg TF = TF();
     Leg AF = AF();
-    when(AF.outboundMagneticCourse()).thenReturn(empty());
+    when(AF.outboundCourse()).thenReturn(empty());
+    when(AF.outboundCourse()).thenReturn(empty());
 
     FlyableLeg flyableLeg = new FlyableLeg(TF, AF, null, dummyRoute());
 
@@ -75,9 +78,7 @@ class TestAfFeatureExtractor {
     ConformablePoint point = mock(ConformablePoint.class);
 
     Leg AF = AF();
-
-    MagneticVariation localVariation = AF.recommendedNavaid().get().magneticVariation().get();
-    double projCourse = localVariation.magneticToTrue(AF.theta().get()) + 10.0;
+    double projCourse = AF.theta().map(Course::inDegrees).orElseThrow() + 10.0;
 
     LatLong loc = AF.recommendedNavaid().get().projectOut(projCourse, AF.rho().get()).latLong();
     when(point.latLong()).thenReturn(loc);
@@ -92,9 +93,7 @@ class TestAfFeatureExtractor {
     ConformablePoint point = mock(ConformablePoint.class);
 
     Leg AF = AF();
-
-    MagneticVariation localVariation = AF.recommendedNavaid().get().magneticVariation().get();
-    double projCourse = localVariation.magneticToTrue(AF.outboundMagneticCourse().get()) - 10.0;
+    double projCourse = AF.outboundCourse().map(Course::inDegrees).get() - 10.0;
 
     LatLong loc = AF.recommendedNavaid().get().projectOut(projCourse, AF.rho().get()).latLong();
     when(point.latLong()).thenReturn(loc);
@@ -108,9 +107,7 @@ class TestAfFeatureExtractor {
   void testAFInBoundaryOnArcScoreHigh() {
     ConformablePoint point = mock(ConformablePoint.class);
     Leg AF = AF();
-
-    MagneticVariation localVariation = AF.recommendedNavaid().get().magneticVariation().get();
-    double halfTrueCourse = localVariation.magneticToTrue((AF.outboundMagneticCourse().get() + AF.theta().get()) / 2.0d);
+    double halfTrueCourse = (AF.outboundCourse().map(Course::inDegrees).get() + AF.theta().map(Course::inDegrees).orElseThrow()) / 2.0d;
 
     LatLong loc = AF.recommendedNavaid().get().projectOut(halfTrueCourse, AF.rho().get()).latLong();
     when(point.latLong()).thenReturn(loc);
@@ -129,9 +126,7 @@ class TestAfFeatureExtractor {
   void testAFInBoundaryOffset1NMScoreModerate() {
     ConformablePoint point = mock(ConformablePoint.class);
     Leg AF = AF();
-
-    MagneticVariation localVariation = AF.recommendedNavaid().get().magneticVariation().get();
-    double halfTrueCourse = localVariation.magneticToTrue((AF.outboundMagneticCourse().get() + AF.theta().get()) / 2.0d);
+    double halfTrueCourse = (AF.outboundCourse().map(Course::inDegrees).get() + AF.theta().map(Course::inDegrees).orElseThrow()) / 2.0d;
 
     LatLong loc = AF.recommendedNavaid().get().projectOut(halfTrueCourse, AF.rho().get() - 1.0).latLong();
     when(point.latLong()).thenReturn(loc);
@@ -150,9 +145,7 @@ class TestAfFeatureExtractor {
   void testAFInBoundaryOffset2NMScoreLow() {
     ConformablePoint point = mock(ConformablePoint.class);
     Leg AF = AF();
-
-    MagneticVariation localVariation = AF.recommendedNavaid().get().magneticVariation().get();
-    double halfTrueCourse = localVariation.magneticToTrue((AF.outboundMagneticCourse().get() + AF.theta().get()) / 2.0d);
+    double halfTrueCourse = (AF.outboundCourse().map(Course::inDegrees).get() + AF.theta().map(Course::inDegrees).orElseThrow()) / 2.0d;
 
     LatLong loc = AF.recommendedNavaid().get().projectOut(halfTrueCourse, AF.rho().get() + 2.0).latLong();
     when(point.latLong()).thenReturn(loc);
@@ -197,8 +190,9 @@ class TestAfFeatureExtractor {
     Leg AF = mock(Leg.class);
     when(AF.pathTerminator()).thenReturn(PathTerminator.AF);
     when(AF.recommendedNavaid()).thenReturn((Optional) of(navaid));
-    when(AF.outboundMagneticCourse()).thenReturn(of(98.0));
-    when(AF.theta()).thenReturn(of(138.0));
+    when(AF.outboundCourse()).thenReturn(of(TrueCourses.fromMagnetic(98.0, MagneticVariation.ofDegrees(19.))));
+    when(AF.outboundCourse()).thenReturn(of(TrueCourses.fromMagnetic(98.0, MagneticVariation.ofDegrees(19.))));
+    when(AF.theta()).thenReturn(of(TrueCourses.fromMagnetic(138.0, MagneticVariation.ofDegrees(19.))));
     when(AF.rho()).thenReturn(of(15.0));
     when(AF.turnDirection()).thenReturn((Optional) otd);
 

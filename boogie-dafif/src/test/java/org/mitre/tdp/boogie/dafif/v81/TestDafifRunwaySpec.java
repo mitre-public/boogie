@@ -4,19 +4,25 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.mitre.tdp.boogie.Runway;
 import org.mitre.tdp.boogie.dafif.DafifRecord;
 import org.mitre.tdp.boogie.dafif.DafifRecordParser;
 import org.mitre.tdp.boogie.dafif.DafifRecordType;
+import org.mitre.tdp.boogie.dafif.assemble.AirportAssemblyStrategy;
 import org.mitre.tdp.boogie.dafif.model.DafifRunway;
 import org.mitre.tdp.boogie.dafif.v81.converter.DafifRunwayConverter;
 import org.mitre.tdp.boogie.dafif.v81.spec.DafifRunwaySpec;
 import org.mitre.tdp.boogie.dafif.v81.validator.DafifRunwayValidator;
+import org.mitre.tdp.boogie.util.TrueCourses;
+import org.mitre.tdp.boogie.MagneticVariation;
+import org.mitre.tdp.boogie.Declinations;
 
 public class TestDafifRunwaySpec {
 
@@ -26,6 +32,25 @@ public class TestDafifRunwaySpec {
 
   private static final DafifRunwayConverter converter = new DafifRunwayConverter();
   public static final String RAW_RUNWAY = "AA30079\t29\t11\t294.3\t114.3\t09278\t00148\tASP\t068FAWT\tN12295445\t12.498458\tW070001068\t-70.002967\t62.0\t-0.5\tU\t0082\t62.0\t12\t05\t50\t\t\t\t\t\tN12301614\t12.504483\tW070014168\t-70.028244\t12.0\t0.5\tU\t0275\t12.0\t12\t05\t50\t\t\t\t\t\t283.6\t103.6\t\t08921\t09003\t09003\t09003\t08921\t09196\t09196\t09196\t202106\t0\n";
+
+  @Test
+  void acceptsBlankTrueHeadings() {
+    String raw = RAW_RUNWAY.replace("\t283.6\t103.6\t", "\t\t\t").replace("\t294.3\t114.3\t", "\t\t114.3\t");
+    DafifRecord record = parser.parse(DafifRecordType.RWY, raw).orElseThrow();
+    assertTrue(validator.test(record));
+
+    DafifRunway runway = converter.apply(record).orElseThrow();
+    List<Runway> ends = AirportAssemblyStrategy.standard().convertRunway(runway, null, List.of());
+    Runway low = ends.get(0);
+    Runway high = ends.get(1);
+    assertAll(
+        () -> assertNull(runway.trueHeadingHighEnd()),
+        () -> assertNull(runway.trueHeadingLowEnd()),
+        () -> assertEquals(TrueCourses.fromMagnetic(114.3, MagneticVariation.ofDegrees(Declinations.approx(low.origin().latitude(), low.origin().longitude()))),
+            low.course().orElseThrow(), "No airport: the approximate model at the runway end"),
+        () -> assertEquals(TrueCourses.ofDegrees(high.origin().courseTo(low.origin()).inDegrees()), high.course().orElseThrow())
+    );
+  }
 
   @Test
   void testParseDafifRunway() {

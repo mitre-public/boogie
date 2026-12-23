@@ -2,6 +2,9 @@ package org.mitre.tdp.boogie.arinc.assemble;
 
 import static java.util.Objects.requireNonNull;
 
+import org.slf4j.LoggerFactory;
+import org.slf4j.Logger;
+import org.mitre.tdp.boogie.util.SkipOnFailure;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -50,6 +53,8 @@ public interface AirwayAssembler<A> {
 
   final class Standard<A, F, L> implements AirwayAssembler<A> {
 
+    private static final Logger LOG = LoggerFactory.getLogger(AirwayAssembler.class);
+
     private static final BiPredicate<ArincAirwayLeg, ArincAirwayLeg> shouldSplitAirway = ShouldSplitAirway.INSTANCE;
     private static final ArincAirwayLegComparator LEG_COMPARATOR = new ArincAirwayLegComparator();
     private final ArincAirwayLegConverter<A, L, F> inflator;
@@ -69,7 +74,7 @@ public interface AirwayAssembler<A> {
           .sorted(LEG_COMPARATOR)
           .collect(Partitioners.newListCollector((list, next) -> !shouldSplitAirway.test(list.get(list.size() - 1), next)))
           .stream()
-          .map(this::toAirway);
+          .flatMap(SkipOnFailure.of(LOG, "airway", legs -> legs.get(0).routeIdentifier(), this::toAirway));
     }
 
     private A toAirway(List<ArincAirwayLeg> arincAirwayLegs) {

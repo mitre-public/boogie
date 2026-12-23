@@ -108,7 +108,7 @@ class TestArincFixDatabase {
     assertAll(
         "Collection of common database airport queries and their expected outcomes (based on real embedded data).",
         () -> assertEquals(Optional.of("KJFK"), arincFixDatabase.airport("KJFK").map(ArincAirport::airportIdentifier), "Airport KJFK should be in the database."),
-        () -> assertEquals(Optional.empty(), arincFixDatabase.airport("KCLT"), "KCLT is not in the database and shouldn't be returned."),
+        () -> assertEquals(Optional.empty(), arincFixDatabase.airport("KMIA"), "KMIA is not in the database and shouldn't be returned."),
         () -> assertEquals("KJFK", arincFixDatabase.airports("KJFK").stream().map(ArincAirport::airportIdentifier).collect(Collectors.joining(",")), "KJFK is the only airport in the database and should be returned.")
     );
   }
@@ -133,11 +133,13 @@ class TestArincFixDatabase {
   private static ConvertingArincRecordConsumer newV18Consumer() {
     return new ConvertingArincRecordConsumer.Builder()
         .airportConverter(new AirportConverter())
+        .msaConverter(new MsaConverter())
+        .taaConverter(new TaaConverter())
         .airportContinuationConverter(new AirportPrimaryExtensionConverter())
         .airwayLegConverter(new AirwayLegConverter())
         .localizerGlideSlopeConverter(new LocalizerGlideSlopeConverter())
         .ndbNavaidConverter(new NdbNavaidConverter())
-        .procedureLegConverter(new ProcedureLegConverter())
+        .procedureLegConverter(new ProcedureLegConverter()::builder)
         .runwayConverter(new RunwayConverter())
         .vhfNavaidConverter(new VhfNavaidConverter())
         .waypointConverter(new WaypointConverter())
